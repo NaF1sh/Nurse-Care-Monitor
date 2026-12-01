@@ -99,7 +99,7 @@ function StaffPage() {
       message: "Direct message from clinical supervisor regarding shift support and patient care.",
       requiresAck: true,
     });
-    toast.success(`Dispatched notifications to ${recipients.length} staff members.`);
+    toast.success(`Notification recorded for ${recipients.length} staff member${recipients.length > 1 ? "s" : ""}`, { description: "Saved to this session only. No phone message was sent." });
     setSelectedStaff(new Set());
   };
 

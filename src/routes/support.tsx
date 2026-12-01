@@ -79,7 +79,7 @@ function SupportCoordinationPage() {
     });
 
     toast.success(`Assigned ${selectedStaff} to support ${selectedRequest.nurseName}.`, {
-      description: "Notification dispatched to companion mobile app.",
+      description: "Saved to this session only. No phone message was sent.",
     });
 
     setSelectedRequest({
@@ -92,7 +92,7 @@ function SupportCoordinationPage() {
   const handleResolve = () => {
     if (!selectedRequest) return;
     resolveSupportRequest(selectedRequest.id);
-    toast.success(`Support intervention for ${selectedRequest.nurseName} completed and logged to audit trail.`);
+    toast.success(`Support intervention for ${selectedRequest.nurseName} marked complete`, { description: "Saved to this session only. It is not written to a permanent audit trail yet." });
     setSelectedRequest({
       ...selectedRequest,
       status: "completed",

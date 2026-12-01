@@ -58,7 +58,7 @@ function WardsPage() {
       message: `Supervisor update for ${wardName} Ward. Please maintain standard shift reporting and notify if break coverage is required.`,
       requiresAck: false,
     });
-    toast.success(`Broadcast message sent to all personnel in ${wardName} Ward.`);
+    toast.success(`Broadcast recorded for ${wardName} Ward`, { description: "Saved to this session only. No phone message was sent." });
   };
 
   return (
@@ -81,7 +81,7 @@ function WardsPage() {
               message: "Mid-shift check-in: float nurses are available in Central Wing if any ward requires temporary relief.",
               requiresAck: false,
             });
-            toast.success("Broadcast dispatched to all hospital wards.");
+            toast.success("Hospital-wide broadcast recorded", { description: "Saved to this session only. No phone message was sent." });
           }}
           className="h-7 rounded-md bg-[#005859] hover:bg-[#1b3d36] text-xs font-medium text-white shadow-xs"
         >

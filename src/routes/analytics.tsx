@@ -78,8 +78,40 @@ function AnalyticsPage() {
   const [selectedWard, setSelectedWard] = useState("all");
 
   const handleExport = () => {
-    toast.success("Workforce Relief Report exported to CSV!", {
-      description: "Aggregated metrics anonymized in compliance with hospital policy.",
+    const cell = (v: string | number) => {
+      const s = String(v);
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const row = (values: (string | number)[]) => values.map(cell).join(",");
+    const wardRows = WARD_SUPPORT_COMPLETION.filter((w) => selectedWard === "all" || w.ward === selectedWard);
+    const lines = [
+      row(["NurseCare Monitor workforce report (sample demo data, not live hospital records)"]),
+      row(["Ward filter", selectedWard === "all" ? "All wards" : selectedWard]),
+      row(["Generated", new Date().toISOString()]),
+      "",
+      row(["Shift strain distribution (hospital-wide)"]),
+      row(["Shift", "Normal", "Moderate", "High"]),
+      ...SHIFT_STRAIN_DATA.map((r) => row([r.shift, r.normal, r.moderate, r.high])),
+      "",
+      row(["Relief response latency (hospital-wide)"]),
+      row(["Day", "Avg response (min)", "Acknowledgement rate (%)"]),
+      ...RESPONSE_LATENCY_DATA.map((r) => row([r.day, r.avgResponseMin, r.ackRate])),
+      "",
+      row(["Ward support completion"]),
+      row(["Ward", "Requested", "Completed"]),
+      ...wardRows.map((r) => row([r.ward, r.requested, r.completed])),
+    ];
+    const blob = new Blob([lines.join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `nursecare-workforce-report-${selectedWard === "all" ? "all-wards" : selectedWard.toLowerCase()}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+    toast.success("Report downloaded as CSV", {
+      description: "Contains the sample demo data shown on this page, not live hospital records.",
     });
   };
 

@@ -91,7 +91,7 @@ function NotificationsPage() {
       requiresAck,
     });
 
-    toast.success(`Dispatched to ${selectedRecipients.length} staff member${selectedRecipients.length > 1 ? "s" : ""}!`);
+    toast.success(`Notification recorded for ${selectedRecipients.length} staff member${selectedRecipients.length > 1 ? "s" : ""}`, { description: "Saved to this session only. No phone message was sent." });
     setMessage("");
     setSubject("");
   };
@@ -121,11 +121,11 @@ function NotificationsPage() {
                 <CardTitle className="text-base font-extrabold text-[#08242d]">
                   Compose Targeted Notification
                 </CardTitle>
-                <p className="text-xs text-[#64748B]">Dispatches directly to companion Android mobile devices.</p>
+                <p className="text-xs text-[#64748B]">Records the message here. Phone delivery is not connected yet.</p>
               </div>
             </div>
-            <span className="rounded-full bg-[#E1F4E9] px-2.5 py-0.5 text-[11px] font-extrabold text-[#16835E]">
-              FCM BRIDGE READY
+            <span className="rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-extrabold text-[#92400E]">
+              PREVIEW · PHONE DELIVERY NOT CONNECTED
             </span>
           </div>
 

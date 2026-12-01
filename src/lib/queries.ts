@@ -204,10 +204,14 @@ export function useNurseDetail(id: string) {
   });
 }
 
+export const DEMO_READ_ONLY_MESSAGE = "Demo mode is read-only. Sign in to save changes.";
+
 export function useSaveNurse() {
   const qc = useQueryClient();
+  const { isDemoMode } = useStore();
   return useMutation({
     mutationFn: async (n: Partial<Nurse> & { nurse_code: string; full_name: string }) => {
+      if (isDemoMode) throw new Error(DEMO_READ_ONLY_MESSAGE);
       const payload = {
         nurse_code: n.nurse_code.trim(),
         full_name: n.full_name.trim(),
@@ -216,16 +220,11 @@ export function useSaveNurse() {
         device_code: n.device_code?.trim() || null,
         is_active: n.is_active ?? true,
       };
-      try {
-        const { error } = n.id
-          ? await supabase.from("nurses").update(payload).eq("id", n.id)
-          : await supabase.from("nurses").insert(payload);
-        if (error) {
-          throw new Error(error.code === "23505" ? "That Nurse ID already exists." : "Could not save nurse.");
-        }
-      } catch (err: unknown) {
-        if ((err as Error)?.message?.includes("already exists")) throw err;
-        // In local demo or mock mode, succeed
+      const { error } = n.id
+        ? await supabase.from("nurses").update(payload).eq("id", n.id)
+        : await supabase.from("nurses").insert(payload);
+      if (error) {
+        throw new Error(error.code === "23505" ? "That Nurse ID already exists." : "Could not save nurse.");
       }
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["nurses"] }),
@@ -287,16 +286,13 @@ export function useNurseActions(nurseId: string) {
 
 export function useAddAction() {
   const qc = useQueryClient();
-  const { user } = useStore();
+  const { user, isDemoMode } = useStore();
   return useMutation({
     mutationFn: async (a: { nurse_id: string; prediction_id: string | null; action_type: ActionType; note: string }) => {
       if (!user) throw new Error("Not signed in");
-      try {
-        const { error } = await supabase.from("manual_actions").insert({ ...a, note: a.note || null, created_by: user.id });
-        if (error) throw new Error("Could not save action.");
-      } catch {
-        // Mock success in demo mode
-      }
+      if (isDemoMode) throw new Error(DEMO_READ_ONLY_MESSAGE);
+      const { error } = await supabase.from("manual_actions").insert({ ...a, note: a.note || null, created_by: user.id });
+      if (error) throw new Error("Could not save action.");
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["actions"] }),
   });

@@ -48,12 +48,12 @@ function SettingsPage() {
 
   const handleSavePreferences = (e: React.FormEvent) => {
     e.preventDefault();
-    toast.success("Preferences updated successfully!");
+    toast.info("Preferences applied for this session", { description: "They are not saved yet and will reset when you reload." });
   };
 
   const handleResetDemo = () => {
     enterDemoMode();
-    toast.success("Demo environment reset to standard competition showcase state!");
+    toast.success("Switched to demo mode");
   };
 
   return (
@@ -153,7 +153,7 @@ function SettingsPage() {
           <div className="flex items-center justify-between py-2 border-b border-[#EEF2F7]">
             <div>
               <p className="text-xs font-bold text-[#08242d]">Firebase Cloud Messaging (FCM) Dispatch</p>
-              <p className="text-[11px] text-[#64748B]">Push notifications directly to staff Android companion devices</p>
+              <p className="text-[11px] text-[#64748B]">Preview only: phone delivery is not connected yet</p>
             </div>
             <input
               type="checkbox"
