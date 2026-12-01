@@ -2,19 +2,18 @@ import { createMiddleware } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { SIM_NURSES } from "./simulation";
-
-/** Subjects a visitor without a session may send to the model: the five synthetic showcase nurses. */
-export const DEMO_SUBJECT_IDS: ReadonlySet<string> = new Set(SIM_NURSES.map((n) => n.code));
+import { isDemoSubjectId } from "./simulation";
 
 export const SIGN_IN_REQUIRED_MESSAGE = "Sign in to use the model with subjects other than the demo nurses.";
 
 /**
- * Signed-in callers may use any valid subject; visitors without a session only the demo nurses.
+ * Signed-in callers may use any valid subject. Visitors without a session may only use a
+ * per-browser copy of one of the five demo nurses (e.g. "N-001-k3f9x2ab7q"), never the bare
+ * shared codes, so they cannot feed or reset anyone else's subject.
  * Gradio credentials never leave the server either way.
  */
 export function assertSubjectAllowed(userId: string | null, subjectId: string): void {
-  if (userId === null && !DEMO_SUBJECT_IDS.has(subjectId)) throw new Error(SIGN_IN_REQUIRED_MESSAGE);
+  if (userId === null && !isDemoSubjectId(subjectId)) throw new Error(SIGN_IN_REQUIRED_MESSAGE);
 }
 
 function isNewSupabaseApiKey(value: string): boolean {

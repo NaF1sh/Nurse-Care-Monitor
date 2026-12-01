@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { createSimulator, sampleAround, SAMPLE_INTERVAL_MS, SIM_NURSES, SHOWCASE_NURSES, showcaseSample, showcaseMayElevate, calibrationMsFromModel, sampleToReading, type SimReading } from "@/lib/simulation";
+import { createSimulator, sampleAround, SAMPLE_INTERVAL_MS, SIM_NURSES, SHOWCASE_NURSES, showcaseSample, showcaseMayElevate, calibrationMsFromModel, sampleToReading, browserSubjectKey, demoSubjectId, type SimReading } from "@/lib/simulation";
 import { checkModelHealth, predictStress, resetSubject, type ModelSample, type PredictionDiagnostic } from "@/lib/simulation.functions";
 import type { StressLevel } from "@/lib/store";
 import { fmtTimeSec } from "@/lib/store";
@@ -86,6 +86,9 @@ function SimulationView({ showcase }: { showcase: boolean }) {
   const profileSession = useRef<Record<string, ProfileSession>>({});
 
   const simRef = useRef(createSimulator());
+  // This browser's own copy of each demo nurse on the model (see demoSubjectId).
+  const subjectKey = useRef<string | null>(null);
+  const remoteId = (code: string) => demoSubjectId(code, subjectKey.current ??= browserSubjectKey(typeof window === "undefined" ? undefined : window.localStorage));
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const sampleRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const anchors = useRef<Record<string, SimReading>>({});
@@ -118,7 +121,7 @@ function SimulationView({ showcase }: { showcase: boolean }) {
     if (showcase) {
       for (const n of nurses) {
         try {
-          const saved = JSON.parse(localStorage.getItem(`showcase-profile-v1:${n.code}`) ?? "null");
+          const saved = JSON.parse(localStorage.getItem(`showcase-profile-v1:${remoteId(n.code)}`) ?? "null");
           if (saved && Number.isFinite(saved.startedAt) && Number.isFinite(saved.accepted)) profileSession.current[n.code] = saved;
         } catch { /* Fresh baseline when no valid session is stored. */ }
       }
@@ -149,7 +152,7 @@ function SimulationView({ showcase }: { showcase: boolean }) {
     if (sendable.length === 0) return; // first cycle: stream just started
     const results = await Promise.allSettled(
       sendable.map((s) => {
-        const send = () => batches.current.send(s.code, s.samples, async (data) => {
+        const send = () => batches.current.send(remoteId(s.code), s.samples, async (data) => {
           setSamplesSent((c) => c + data.readings.length);
           setPending(p => ({ ...p, [s.code]: true }));
           try {
@@ -167,7 +170,7 @@ function SimulationView({ showcase }: { showcase: boolean }) {
           }
         });
         // Origin-wide lock protects the shared subject across tabs, including stop/start.
-        return navigator.locks ? navigator.locks.request(`gradio-predict:${s.code}`, { ifAvailable: true }, (lock) => lock ? send() : null) : send();
+        return navigator.locks ? navigator.locks.request(`gradio-predict:${remoteId(s.code)}`, { ifAvailable: true }, (lock) => lock ? send() : null) : send();
       }),
     );
     const at = new Date().toISOString();
@@ -193,7 +196,7 @@ function SimulationView({ showcase }: { showcase: boolean }) {
           session.accepted += diagnostic.samples_received ?? diagnostic.samples_sent;
           session.calibration = value.calibration_status;
           if (code !== "N-003" && session.elevatedAt == null && showcaseMayElevate(session.startedAt, Date.parse(diagnostic.last_timestamp), value.calibration_status, session.calibrationMs ?? null)) session.elevatedAt = Date.now();
-          try { localStorage.setItem(`showcase-profile-v1:${code}`, JSON.stringify(session)); } catch { /* Keep current session in memory. */ }
+          try { localStorage.setItem(`showcase-profile-v1:${remoteId(code)}`, JSON.stringify(session)); } catch { /* Keep current session in memory. */ }
           setProfileInfo(p => ({ ...p, [code]: { accepted: session.accepted, calibration: session.calibration, elevated: session.elevatedAt != null } }));
         }
       }
@@ -228,15 +231,15 @@ function SimulationView({ showcase }: { showcase: boolean }) {
     const failures: string[] = [];
     await Promise.all(nurses.map(async (n) => {
       const reset = async () => {
-        const r = await runReset({ data: { subject_id: n.code } });
+        const r = await runReset({ data: { subject_id: remoteId(n.code) } });
         if (!r.ok) { failures.push(`${n.code}: ${r.detail ?? "reset failed"}${r.outcome_uncertain ? " (outcome uncertain)" : ""}`); return; }
-        if (!batches.current.confirmRemoteReset(n.code)) { failures.push(`${n.code}: a request is still in progress`); return; }
+        if (!batches.current.confirmRemoteReset(remoteId(n.code))) { failures.push(`${n.code}: a request is still in progress`); return; }
         const session: ProfileSession = { startedAt: Date.now(), elevatedAt: null, accepted: 0, calibration: null, calibrationMs: calibrationMsFromModel(r.calibration_minutes) ?? healthCalMs };
         profileSession.current[n.code] = session;
-        try { localStorage.setItem(`showcase-profile-v1:${n.code}`, JSON.stringify(session)); } catch { /* Keep current session in memory. */ }
+        try { localStorage.setItem(`showcase-profile-v1:${remoteId(n.code)}`, JSON.stringify(session)); } catch { /* Keep current session in memory. */ }
       };
       try {
-        if (navigator.locks) await navigator.locks.request(`gradio-predict:${n.code}`, { ifAvailable: true }, async (lock) => lock ? reset() : failures.push(`${n.code}: another tab is sending for this nurse`));
+        if (navigator.locks) await navigator.locks.request(`gradio-predict:${remoteId(n.code)}`, { ifAvailable: true }, async (lock) => lock ? reset() : failures.push(`${n.code}: another tab is sending for this nurse`));
         else await reset();
       } catch { failures.push(`${n.code}: reset request failed (outcome uncertain)`); }
     }));
@@ -350,7 +353,7 @@ function SimulationView({ showcase }: { showcase: boolean }) {
         <span className="flex items-center gap-1.5 font-medium"><Clock3 className="h-3.5 w-3.5" />{t("sim.nextPredictionIn")}</span>
         {nurses.map(n => {
           const queued = buffers.current[n.code] ?? [];
-          const clock = predictionClock({ now: clockNow, running, pending: pending[n.code] === true, uncertain: batches.current.getProgress(n.code).uncertain, modelReady: health.kind === "ready", nextBatchAt, batchIntervalMs: INTERVAL_SEC * 1000, latestSampleAt: queued.length ? Date.parse(queued.at(-1)?.timestamp ?? "") : timingSnapshots[n.code]?.acceptedThrough ?? null, queuedSamples: queued.length, sampleRateHz, snapshot: timingSnapshots[n.code] });
+          const clock = predictionClock({ now: clockNow, running, pending: pending[n.code] === true, uncertain: batches.current.getProgress(remoteId(n.code)).uncertain, modelReady: health.kind === "ready", nextBatchAt, batchIntervalMs: INTERVAL_SEC * 1000, latestSampleAt: queued.length ? Date.parse(queued.at(-1)?.timestamp ?? "") : timingSnapshots[n.code]?.acceptedThrough ?? null, queuedSamples: queued.length, sampleRateHz, snapshot: timingSnapshots[n.code] });
           return <span key={n.code} className="min-w-0" title={clockLabelT(clock.label, t)}>{n.code} · {clockStateT(clock.phase, t)} <span className="font-mono tabular-nums">{clock.seconds != null ? `~${formatPredictionTime(clock.seconds)}` : clockLabelT(clock.label, t)}</span></span>;
         })}
       </div>
@@ -403,7 +406,7 @@ function SimulationView({ showcase }: { showcase: boolean }) {
           const pred = lastPred[n.code];
           const st = status[n.code];
           const queued = buffers.current[n.code] ?? [];
-          const clock = predictionClock({ now: clockNow, running, pending: pending[n.code] === true, uncertain: batches.current.getProgress(n.code).uncertain, modelReady: health.kind === "ready", nextBatchAt, batchIntervalMs: INTERVAL_SEC * 1000, latestSampleAt: queued.length ? Date.parse(queued.at(-1)?.timestamp ?? "") : timingSnapshots[n.code]?.acceptedThrough ?? null, queuedSamples: queued.length, sampleRateHz, snapshot: timingSnapshots[n.code] });
+          const clock = predictionClock({ now: clockNow, running, pending: pending[n.code] === true, uncertain: batches.current.getProgress(remoteId(n.code)).uncertain, modelReady: health.kind === "ready", nextBatchAt, batchIntervalMs: INTERVAL_SEC * 1000, latestSampleAt: queued.length ? Date.parse(queued.at(-1)?.timestamp ?? "") : timingSnapshots[n.code]?.acceptedThrough ?? null, queuedSamples: queued.length, sampleRateHz, snapshot: timingSnapshots[n.code] });
           return (
             <Card key={n.code}>
               <CardHeader className="pb-2">
