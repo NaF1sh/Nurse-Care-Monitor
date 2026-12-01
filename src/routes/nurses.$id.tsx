@@ -25,6 +25,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ActionForm } from "@/components/action-form";
 import { useNurseActions, useNurseDetail, useProfileNames } from "@/lib/queries";
+import { calibrationLabel, useModelHealth } from "@/lib/model-health";
 import { fmtTime, fmtTimeSec, isStale, useStore, type ActionType } from "@/lib/store";
 import { useT, type StringKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -109,6 +110,7 @@ function NurseDetails() {
   const q = useNurseDetail(id);
   const actions = useNurseActions(id);
   const names = useProfileNames([q.data?.nurse?.supervisor_id ?? null, ...(actions.data ?? []).map((a) => a.created_by)]);
+  const calibration = calibrationLabel(useModelHealth().data);
 
   const [timeRange, setTimeRange] = useState<"30m" | "1h" | "shift">("30m");
 
@@ -148,7 +150,7 @@ function NurseDetails() {
       message: `Hi ${nurse.full_name.split(" ")[0]}, your supervisor is checking in. We noticed elevated strain indications in ${nurse.ward}. Please let us know if you need assistance.`,
       requiresAck: true,
     });
-    toast.success(`Check-in request sent to ${nurse.full_name}'s companion app!`);
+    toast.success(`Check-in recorded for ${nurse.full_name}`, { description: "Saved to this session only. No phone message was sent." });
   };
 
   return (
@@ -338,7 +340,7 @@ function NurseDetails() {
           </div>
           <div className="mt-3 flex items-center justify-between text-[11px] text-[#8E9FB8] border-t border-[#EEF2F7] pt-2">
             <span>• 60-second sliding inference window</span>
-            <span>7.5-minute personalized baseline calibration</span>
+            <span>Personalized baseline calibration{calibration ? ` (${calibration})` : ""}</span>
           </div>
         </Card>
 
@@ -373,7 +375,7 @@ function NurseDetails() {
                 </div>
                 <div className="flex justify-between py-1 border-b border-[#EEF2F7]">
                   <span className="text-[#64748B]">Personal Calibration</span>
-                  <span className="font-semibold text-[#16835E]">Completed (7.5 min)</span>
+                  <span className="font-semibold text-[#16835E]">{calibration ? `Completed (${calibration})` : "Completed"}</span>
                 </div>
                 <div className="flex justify-between py-1 border-b border-[#EEF2F7]">
                   <span className="text-[#64748B]">Model Architecture</span>
