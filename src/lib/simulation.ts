@@ -115,6 +115,36 @@ export function sampleAround(anchor: SimReading, at: Date = new Date()): ModelSa
 }
 
 export const SHOWCASE_NURSES = SIM_NURSES.slice(0, 3);
+
+// Each browser gets its own copies of the demo nurses on the shared model, so simultaneous
+// visitors never feed or reset each other's subjects. The screen still shows N-001 etc.
+const SUBJECT_KEY_STORAGE = "demo-subject-key-v1";
+const SUBJECT_KEY_RE = /^[a-z0-9]{10}$/;
+const DEMO_SUBJECT_RE = /^(N-\d{3})-([a-z0-9]{10})$/;
+
+/** Model subject ID for an on-screen demo nurse in this browser, e.g. "N-001-k3f9x2ab7q". */
+export function demoSubjectId(code: string, browserKey: string): string {
+  return `${code}-${browserKey}`;
+}
+
+/** True only for a per-browser copy of one of the five demo nurses. */
+export function isDemoSubjectId(id: string): boolean {
+  const m = DEMO_SUBJECT_RE.exec(id);
+  return m !== null && SIM_NURSES.some((n) => n.code === m[1]);
+}
+
+/** Stable random key for this browser; a new one per page load when storage is unavailable. */
+export function browserSubjectKey(storage?: Pick<Storage, "getItem" | "setItem">): string {
+  try {
+    const saved = storage?.getItem(SUBJECT_KEY_STORAGE);
+    if (saved && SUBJECT_KEY_RE.test(saved)) return saved;
+  } catch { /* Fall through to a fresh key. */ }
+  const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(10));
+  const key = Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("");
+  try { storage?.setItem(SUBJECT_KEY_STORAGE, key); } catch { /* Key lives for this page only. */ }
+  return key;
+}
 /** Calibration length comes only from the model's own Health/reset reply; null when it was not reported. */
 export function calibrationMsFromModel(minutes: number | null | undefined): number | null {
   return typeof minutes === "number" && Number.isFinite(minutes) && minutes > 0 ? Math.round(minutes * 60_000) : null;

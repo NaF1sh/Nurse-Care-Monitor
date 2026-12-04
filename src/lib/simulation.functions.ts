@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { assertSubjectAllowed, optionalSupabaseAuth } from "./optional-auth";
 import type { StressLevel } from "./store";
 import type { InferenceTiming } from "./prediction-timing";
 
@@ -256,14 +256,16 @@ export async function requestGradioPrediction(data: PredictInput): Promise<Predi
 
 /** Send a batch of 4 Hz samples for one demo nurse to the Gradio /predict function. */
 export const predictStress = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([optionalSupabaseAuth])
   .inputValidator(validatePredictInput)
-  .handler(async ({ data }): Promise<PredictResult> => {
+  .handler(async ({ data, context }): Promise<PredictResult> => {
+    assertSubjectAllowed(context.userId, data.subject_id);
     return requestGradioPrediction(data);
   });
 
+/** Read-only model status; open to visitors without a session (no subject, no credentials returned). */
 export const checkModelHealth = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([optionalSupabaseAuth])
   .handler(async (): Promise<HealthResult> => {
     const r = await callGradio("health", []);
     if (!r.ok) return { ok: false, detail: r.detail };
@@ -281,12 +283,13 @@ export const checkModelHealth = createServerFn({ method: "POST" })
   });
 
 export const resetSubject = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([optionalSupabaseAuth])
   .inputValidator((d: { subject_id: string }) => {
     if (!d || typeof d.subject_id !== "string" || !/^[A-Za-z0-9_-]{1,40}$/.test(d.subject_id)) throw new Error("Invalid subject_id");
     return d;
   })
-  .handler(async ({ data }): Promise<ResetResult> => {
+  .handler(async ({ data, context }): Promise<ResetResult> => {
+    assertSubjectAllowed(context.userId, data.subject_id);
     const r = await callGradio("reset_subject", [data.subject_id]);
     if (!r.ok) return { ok: false, detail: r.detail, outcome_uncertain: r.outcome_uncertain };
     return parseResetReply(data.subject_id, r.value);
