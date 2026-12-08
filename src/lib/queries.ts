@@ -318,3 +318,38 @@ export function useOverviewReadings(ids: string[]) {
     },
   });
 }
+
+export interface SentNotification {
+  id: string;
+  nurse_id: string;
+  subject: string;
+  priority: string;
+  requires_ack: boolean;
+  created_at: string;
+  read_at: string | null;
+  response: string | null;
+  acknowledged_at: string | null;
+}
+
+/** Messages sent in the active hospital (own sends; admins see all) with the nurses' replies. Live only. */
+export function useSentNotifications() {
+  const scope = useDataScope();
+  return useQuery({
+    queryKey: [...scope.key, "sent-notifications"],
+    enabled: scope.enabled && !scope.isDemo && !!scope.hospitalId,
+    refetchInterval: 15_000,
+    queryFn: async () => {
+      // Table added by migration 0002; not in the generated types yet.
+      const from = supabase.from.bind(supabase) as unknown as (t: "nurses") => ReturnType<typeof supabase.from>;
+      const { data, error } = await scoped(
+        from("nurse_notifications" as "nurses").select("id, nurse_id, subject, priority, requires_ack, created_at, read_at, response, acknowledged_at"),
+        scope.hospitalId,
+      )
+        .order("created_at", { ascending: false })
+        .limit(50);
+      if (error) throw new Error("Could not load sent messages.");
+      return (data ?? []) as unknown as SentNotification[];
+    },
+  });
+}
+

@@ -14,6 +14,8 @@ import {
   XCircle,
 } from "lucide-react";
 import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { sendNurseNotifications } from "@/lib/notifications.functions";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
@@ -21,7 +23,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useStore, WARDS, type NotificationItem } from "@/lib/store";
-import { useNurses } from "@/lib/queries";
+import { useNurses, useSentNotifications, type SentNotification } from "@/lib/queries";
 import { fmtTimeSec } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
@@ -43,7 +45,11 @@ export const Route = createFileRoute("/notifications")({
 });
 
 function NotificationsPage() {
-  const { notifications, addNotification, updateNotificationStatus } = useStore();
+  const { notifications, addNotification, updateNotificationStatus, isDemoMode, org } = useStore();
+  const sendToPhones = useServerFn(sendNurseNotifications);
+  const [sending, setSending] = useState(false);
+  // Real delivery only inside an active hospital workspace; the demo stays local and says so.
+  const liveWorkspace = !isDemoMode && org.status === "ready";
   const nursesQuery = useNurses();
   const nurses = nursesQuery.data ?? [];
 
@@ -71,7 +77,7 @@ function NotificationsPage() {
     toast.info(`Added all nurses in ${ward} Ward`);
   };
 
-  const handleSend = (e: React.FormEvent) => {
+  const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     if (selectedRecipients.length === 0) {
       toast.error("Please select at least one recipient.");
@@ -82,18 +88,39 @@ function NotificationsPage() {
       return;
     }
 
-    addNotification({
-      recipients: selectedRecipients,
-      category,
-      priority,
-      subject: subject.trim() || "Supervisor Coordination Message",
-      message: message.trim(),
-      requiresAck,
-    });
-
-    toast.success(`Notification recorded for ${selectedRecipients.length} staff member${selectedRecipients.length > 1 ? "s" : ""}`, { description: "Saved to this session only. No phone message was sent." });
-    setMessage("");
-    setSubject("");
+    const finalSubject = subject.trim() || "Supervisor Coordination Message";
+    if (!liveWorkspace) {
+      addNotification({ recipients: selectedRecipients, category, priority, subject: finalSubject, message: message.trim(), requiresAck });
+      toast.success(`Notification recorded for ${selectedRecipients.length} staff member${selectedRecipients.length > 1 ? "s" : ""}`, { description: "Saved to this session only. No phone message was sent." });
+      setMessage("");
+      setSubject("");
+      return;
+    }
+    const nurseIds = nurses.filter((n) => selectedRecipients.includes(n.full_name)).map((n) => n.id);
+    if (nurseIds.length === 0) {
+      toast.error("Select nurses from this hospital (ward-wide recipients are expanded to nurses).");
+      return;
+    }
+    setSending(true);
+    try {
+      const r = await sendToPhones({ data: { nurse_ids: nurseIds, category, priority, subject: finalSubject, message: message.trim(), requires_ack: requiresAck } });
+      addNotification({ recipients: selectedRecipients, category, priority, subject: finalSubject, message: message.trim(), requiresAck });
+      const pushNote =
+        r.push_status === "sent" ? `Push delivered to ${r.devices_notified} device${r.devices_notified === 1 ? "" : "s"}.`
+        : r.push_status === "unavailable" ? "Push is not configured on the server; nurses see it when they open the app."
+        : r.push_status === "no_devices" ? "No registered phones yet; nurses see it when they open the app."
+        : "Push delivery failed; nurses see it when they open the app.";
+      if (r.stored > 0) toast.success(`Message saved for ${r.stored} nurse${r.stored === 1 ? "" : "s"}`, { description: pushNote });
+      if (r.rejected > 0) toast.error(`${r.rejected} recipient${r.rejected === 1 ? " was" : "s were"} not allowed (not in your current department or shift).`);
+      if (r.stored > 0) {
+        setMessage("");
+        setSubject("");
+      }
+    } catch {
+      toast.error("Could not send the message.");
+    } finally {
+      setSending(false);
+    }
   };
 
   const filteredNotifs = notifications.filter((n) => {
@@ -121,12 +148,22 @@ function NotificationsPage() {
                 <CardTitle className="text-base font-extrabold text-[#08242d]">
                   Compose Targeted Notification
                 </CardTitle>
-                <p className="text-xs text-[#64748B]">Records the message here. Phone delivery is not connected yet.</p>
+                <p className="text-xs text-[#64748B]">
+                  {liveWorkspace
+                    ? "Sends to each nurse's NurseCare mobile app. Only nurses you currently supervise can be messaged."
+                    : "Demo: records the message here only. No phone message is sent."}
+                </p>
               </div>
             </div>
-            <span className="rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-extrabold text-[#92400E]">
-              PREVIEW · PHONE DELIVERY NOT CONNECTED
-            </span>
+            {liveWorkspace ? (
+              <span className="rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-[11px] font-extrabold text-[#166534]">
+                LIVE · SENDS TO MOBILE APP
+              </span>
+            ) : (
+              <span className="rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-extrabold text-[#92400E]">
+                DEMO · NO PHONE DELIVERY
+              </span>
+            )}
           </div>
 
           <form onSubmit={handleSend} className="mt-5 space-y-4">
@@ -244,6 +281,7 @@ function NotificationsPage() {
 
             <Button
               type="submit"
+              disabled={sending}
               className="w-full h-10 rounded-xl bg-[#005859] hover:bg-[#076669] font-extrabold text-xs text-white"
             >
               <Send className="mr-2 h-4 w-4" />
@@ -321,7 +359,11 @@ function NotificationsPage() {
         </Card>
       </div>
 
-      {/* Notification Center & Delivery Status Table */}
+      {liveWorkspace && <RepliesCard nurses={nurses} />}
+
+      {/* Notification Center & Delivery Status Table: local demo history only. In a live workspace the
+          RepliesCard above shows real delivery and replies, so sample rows and "Simulate Ack" must not appear. */}
+      {!liveWorkspace && (
       <Card className="rounded-2xl border-[#E2E7EF] shadow-2xs bg-white overflow-hidden">
         <div className="p-5 border-b border-[#E2E7EF] flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -429,6 +471,56 @@ function NotificationsPage() {
           </TableBody>
         </Table>
       </Card>
+      )}
     </div>
   );
 }
+
+function replyLabel(n: SentNotification): { text: string; cls: string } {
+  if (n.response === "accepted") return { text: "Accepted", cls: "bg-[#DCFCE7] text-[#166534]" };
+  if (n.response === "declined") return { text: "Declined", cls: "bg-[#FEE2E2] text-[#991B1B]" };
+  if (n.response === "acknowledged") return { text: "Acknowledged", cls: "bg-[#DCFCE7] text-[#166534]" };
+  if (n.read_at) return { text: n.requires_ack ? "Read · awaiting reply" : "Read", cls: "bg-[#E0F2FE] text-[#075985]" };
+  return { text: "Delivered · not opened", cls: "bg-[#F1F5F9] text-[#475569]" };
+}
+
+/** Real replies from nurses' mobile app, refreshed every 15 seconds. Shown only in a live hospital workspace. */
+function RepliesCard({ nurses }: { nurses: { id: string; full_name: string; nurse_code: string }[] }) {
+  const sent = useSentNotifications();
+  const names = new Map(nurses.map((n) => [n.id, `${n.full_name} (${n.nurse_code})`]));
+  return (
+    <Card className="rounded-2xl border-[#E2E7EF] p-6 shadow-2xs bg-white">
+      <div className="flex items-center justify-between pb-3 border-b border-[#E2E7EF]">
+        <span className="text-sm font-extrabold text-[#08242d] flex items-center gap-2">
+          <UserCheck className="h-4 w-4 text-[#005859]" /> Replies from nurses' phones
+        </span>
+        <span className="text-[11px] text-[#8E9FB8]">Updates every 15 seconds</span>
+      </div>
+      {sent.isError ? (
+        <p className="pt-4 text-sm text-[#991B1B]">Could not load sent messages.</p>
+      ) : !sent.data ? (
+        <p className="pt-4 text-sm text-[#64748B]">Loading…</p>
+      ) : sent.data.length === 0 ? (
+        <p className="pt-4 text-sm text-[#64748B]">No messages sent from this hospital yet.</p>
+      ) : (
+        <ul className="divide-y divide-[#E2E7EF]">
+          {sent.data.map((n) => {
+            const label = replyLabel(n);
+            return (
+              <li key={n.id} className="flex items-center justify-between gap-3 py-3">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold text-[#08242d]">{n.subject}</p>
+                  <p className="text-xs text-[#64748B]">
+                    To {names.get(n.nurse_id) ?? "a nurse"} · {fmtTimeSec(n.created_at)}
+                  </p>
+                </div>
+                <span className={cn("shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold", label.cls)}>{label.text}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Card>
+  );
+}
+

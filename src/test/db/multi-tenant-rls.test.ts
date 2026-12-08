@@ -77,6 +77,12 @@ async function as<T>(
     await db.exec("ROLLBACK");
   }
 }
+/** Asserts a statement fails without aborting the surrounding transaction. */
+async function fails(q: Q, stmt: string, re: RegExp) {
+  await q("SAVEPOINT expect_failure");
+  await expect(q(stmt)).rejects.toThrow(re);
+  await q("ROLLBACK TO SAVEPOINT expect_failure");
+}
 const ids = (rows: Row[], key = "id") => rows.map((r) => r[key]).sort();
 const count = async (actor: Actor, table: string, where = "true") =>
   as(actor, async (q) =>
@@ -89,6 +95,7 @@ beforeAll(async () => {
   await db.exec(sql("drizzle/migrations/0000_nurse_stress_schema.sql"));
   await db.exec(sql("supabase/tests/legacy-seed.sql")); // pre-existing production-shaped data
   await db.exec(sql("drizzle/migrations/0001_multi_hospital_foundation.sql"));
+  await db.exec(sql("drizzle/migrations/0002_nurse_notifications.sql"));
   await db.exec(sql("supabase/tests/multi-tenant-fixtures.sql"));
 }, 120_000);
 afterAll(async () => {
@@ -715,5 +722,92 @@ describe("21 demo and production separation", () => {
     } finally {
       await db.exec("ROLLBACK");
     }
+  });
+});
+
+describe("24 nurse notifications and push devices", () => {
+  const send = (nurse: string, subject = "Check-in") =>
+    `SELECT send_nurse_notification('${nurse}', 'check_in', 'urgent', '${subject}', 'Are you okay?', true) AS id`;
+  const TOKEN = "fcmTokenAbc123:APA91b_example-device-token";
+
+  it("only a current supervisor or admin of the nurse can send", async () => {
+    await as(USER.aIcuSup, async (q, switchTo) => {
+      const [{ id }] = await q(send(N(4)));
+      await switchTo(USER.aNurse1);
+      expect(ids(await q("SELECT id FROM nurse_notifications"))).toEqual([id]);
+      await switchTo(USER.aNurse2);
+      expect(await q("SELECT id FROM nurse_notifications")).toEqual([]);
+      await switchTo(USER.bAdmin);
+      expect(await q("SELECT id FROM nurse_notifications")).toEqual([]);
+    });
+    for (const actor of [USER.aErSup, USER.expired, USER.bAdmin, USER.aNurse2, USER.selfHandover]) {
+      await expect(as(actor, (q) => q(send(N(4))))).rejects.toThrow(/Not allowed to message/);
+    }
+    await expect(as("anon", (q) => q(send(N(4))))).rejects.toThrow(/permission denied/);
+    await expect(
+      as(USER.aIcuSup, (q) =>
+        q(
+          `INSERT INTO nurse_notifications (nurse_id, sender_id, category, subject, message) VALUES ('${N(4)}', '${U(2)}', 'check_in', 's', 'm')`,
+        ),
+      ),
+    ).rejects.toThrow(/permission denied/);
+    // Operational messages do not depend on physiological consent.
+    expect(await as(USER.aIcuSup, (q) => q(send(N(5))))).toHaveLength(1);
+  });
+
+  it("only the nurse can answer, exactly once", async () => {
+    await as(USER.aIcuSup, async (q, switchTo) => {
+      const [{ id }] = await q(send(N(4)));
+      await fails(q, `SELECT respond_to_notification('${id}', 'accepted')`, /not found/);
+    });
+    await as(USER.aIcuSup, async (q, switchTo) => {
+      const [{ id }] = await q(send(N(4)));
+      await switchTo(USER.aNurse1);
+      await q(`SELECT respond_to_notification('${id}', 'accepted')`);
+      expect(
+        await q(
+          `SELECT response, read_at IS NOT NULL AS read FROM nurse_notifications WHERE id = '${id}'`,
+        ),
+      ).toEqual([{ response: "accepted", read: true }]);
+      await expect(q(`SELECT respond_to_notification('${id}', 'declined')`)).rejects.toThrow(
+        /already answered/,
+      );
+    });
+  });
+
+  it("push tokens are private and resolved only server-side for the sender's own message", async () => {
+    await as(USER.aNurse1, async (q, switchTo) => {
+      await q(`SELECT register_push_device('${TOKEN}', 'android')`);
+      await fails(q, "SELECT push_token FROM push_devices", /permission denied/);
+      expect(await q("SELECT platform FROM push_devices")).toEqual([{ platform: "android" }]);
+      await switchTo(USER.aIcuSup);
+      expect(await q("SELECT id FROM push_devices")).toEqual([]);
+      const [{ id }] = await q(send(N(4)));
+      await fails(
+        q,
+        `SELECT * FROM notification_push_targets('${id}', '${U(2)}')`,
+        /permission denied/,
+      );
+      await q("RESET ROLE");
+      await q("SET LOCAL ROLE service_role");
+      expect(
+        await q(`SELECT push_token, priority FROM notification_push_targets('${id}', '${U(2)}')`),
+      ).toEqual([{ push_token: TOKEN, priority: "urgent" }]);
+      expect(await q(`SELECT * FROM notification_push_targets('${id}', '${U(3)}')`)).toEqual([]);
+    });
+    await expect(
+      as(USER.aNurse1, (q) => q("SELECT register_push_device('not-a-token', 'android')")),
+    ).rejects.toThrow(/check constraint/);
+  });
+
+  it("message text never reaches the audit log", async () => {
+    const leaked = await as(USER.aIcuSup, async (q) => {
+      await q(send(N(4), "SecretSubject"));
+      await q("RESET ROLE");
+      return q(
+        "SELECT count(*)::int c FROM audit_logs WHERE metadata::text ~ '(SecretSubject|Are you okay)'",
+      );
+    });
+    expect(leaked).toEqual([{ c: 0 }]);
   });
 });
