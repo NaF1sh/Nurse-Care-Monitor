@@ -1,0 +1,143 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../org_context.dart';
+import '../push.dart';
+import '../repository.dart';
+import 'notification_detail_screen.dart';
+
+class InboxScreen extends StatefulWidget {
+  const InboxScreen({super.key, required this.repo, required this.membership, required this.nurseId});
+  final Repository repo;
+  final Membership membership;
+  final String nurseId;
+
+  @override
+  State<InboxScreen> createState() => InboxScreenState();
+}
+
+class InboxScreenState extends State<InboxScreen> {
+  List<NurseNotification>? _items;
+  String? _error;
+  Timer? _poll;
+  StreamSubscription<void>? _pushSub;
+  String? _pendingOpen;
+
+  @override
+  void initState() {
+    super.initState();
+    refresh();
+    // Fallback when push is unavailable; pushes trigger an immediate refresh.
+    _poll = Timer.periodic(const Duration(seconds: 60), (_) => refresh());
+    _pushSub = PushService.instance.received.listen((_) => refresh());
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    _pushSub?.cancel();
+    super.dispose();
+  }
+
+  Future<void> refresh() async {
+    try {
+      final items = await widget.repo.inbox(widget.membership, widget.nurseId);
+      if (!mounted) return;
+      setState(() {
+        _items = items;
+        _error = null;
+      });
+      final pending = _pendingOpen;
+      if (pending != null) {
+        _pendingOpen = null;
+        openById(pending);
+      }
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Could not load messages.');
+    }
+  }
+
+  /// Opens a message from a tapped push. Unknown ids are refreshed once, then ignored.
+  void openById(String id) {
+    final match = _items?.where((n) => n.id == id).firstOrNull;
+    if (match != null) {
+      _open(match);
+    } else if (_pendingOpen == null) {
+      _pendingOpen = id;
+      refresh().then((_) => _pendingOpen = null);
+    }
+  }
+
+  Future<void> _open(NurseNotification n) async {
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => NotificationDetailScreen(repo: widget.repo, notification: n),
+    ));
+    refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = _items;
+    if (items == null && _error == null) return const Center(child: CircularProgressIndicator());
+    return RefreshIndicator(
+      onRefresh: refresh,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          if (!PushService.instance.available)
+            const ListTile(
+              dense: true,
+              leading: Icon(Icons.notifications_off_outlined),
+              title: Text('Push notifications are not set up on this build. New messages appear here.'),
+            ),
+          if (_error != null) ListTile(leading: const Icon(Icons.error_outline), title: Text(_error!)),
+          if (items != null && items.isEmpty)
+            const Padding(padding: EdgeInsets.all(48), child: Center(child: Text('No messages yet.'))),
+          for (final n in items ?? const <NurseNotification>[]) _Tile(n: n, onTap: () => _open(n)),
+        ],
+      ),
+    );
+  }
+}
+
+class _Tile extends StatelessWidget {
+  const _Tile({required this.n, required this.onTap});
+  final NurseNotification n;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final unread = n.readAt == null;
+    return ListTile(
+      onTap: onTap,
+      leading: CircleAvatar(
+        backgroundColor: n.urgent ? scheme.errorContainer : scheme.primaryContainer,
+        child: Icon(n.urgent ? Icons.priority_high : Icons.mail_outline,
+            color: n.urgent ? scheme.onErrorContainer : scheme.onPrimaryContainer),
+      ),
+      title: Text(n.subject, style: TextStyle(fontWeight: unread ? FontWeight.bold : FontWeight.normal)),
+      subtitle: Text(n.message, maxLines: 2, overflow: TextOverflow.ellipsis),
+      trailing: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Text(formatWhen(n.createdAt), style: Theme.of(context).textTheme.bodySmall),
+          if (n.awaitingResponse)
+            Text('Reply needed', style: TextStyle(color: scheme.error, fontSize: 12))
+          else if (n.response != null)
+            Text(n.response!, style: Theme.of(context).textTheme.bodySmall),
+        ],
+      ),
+    );
+  }
+}
+
+String formatWhen(DateTime t, {DateTime? now}) {
+  final d = (now ?? DateTime.now()).difference(t);
+  if (d.inMinutes < 1) return 'now';
+  if (d.inHours < 1) return '${d.inMinutes}m';
+  if (d.inDays < 1) return '${d.inHours}h';
+  return '${t.day}/${t.month}';
+}

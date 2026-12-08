@@ -1,0 +1,95 @@
+import { createSign } from "node:crypto";
+import { chunk, isUnregisteredTokenError, type FcmMessage } from "./push";
+
+/** Server-only FCM HTTP v1 sender. Credentials come from FIREBASE_SERVICE_ACCOUNT_JSON (a secret). */
+export interface ServiceAccount {
+  project_id: string;
+  client_email: string;
+  private_key: string;
+}
+
+export function parseServiceAccount(raw: string | undefined): ServiceAccount | null {
+  if (!raw) return null;
+  try {
+    const j = JSON.parse(raw) as Partial<ServiceAccount>;
+    if (
+      typeof j.project_id === "string" &&
+      typeof j.client_email === "string" &&
+      typeof j.private_key === "string"
+    ) {
+      return { project_id: j.project_id, client_email: j.client_email, private_key: j.private_key };
+    }
+  } catch {
+    // fall through
+  }
+  return null;
+}
+
+const b64url = (s: string) => Buffer.from(s).toString("base64url");
+
+/** Self-signed JWT exchanged for a short-lived OAuth token (Google service-account flow). */
+export function buildAssertion(sa: ServiceAccount, nowSeconds: number): string {
+  const header = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const claims = b64url(
+    JSON.stringify({
+      iss: sa.client_email,
+      scope: "https://www.googleapis.com/auth/firebase.messaging",
+      aud: "https://oauth2.googleapis.com/token",
+      iat: nowSeconds,
+      exp: nowSeconds + 3600,
+    }),
+  );
+  const signer = createSign("RSA-SHA256");
+  signer.update(`${header}.${claims}`);
+  return `${header}.${claims}.${signer.sign(sa.private_key).toString("base64url")}`;
+}
+
+let cached: { token: string; expiresAt: number } | null = null;
+
+async function accessToken(sa: ServiceAccount): Promise<string> {
+  if (cached && cached.expiresAt > Date.now() + 60_000) return cached.token;
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion: buildAssertion(sa, Math.floor(Date.now() / 1000)),
+    }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!res.ok) throw new Error(`FCM auth failed: HTTP ${res.status}`);
+  const body = (await res.json()) as { access_token?: string; expires_in?: number };
+  if (!body.access_token) throw new Error("FCM auth failed: no token");
+  cached = { token: body.access_token, expiresAt: Date.now() + (body.expires_in ?? 3600) * 1000 };
+  return body.access_token;
+}
+
+export async function sendFcm(
+  sa: ServiceAccount,
+  messages: FcmMessage[],
+): Promise<{ delivered: number; dead: string[] }> {
+  const token = await accessToken(sa);
+  const url = `https://fcm.googleapis.com/v1/projects/${encodeURIComponent(sa.project_id)}/messages:send`;
+  let delivered = 0;
+  const dead: string[] = [];
+  for (const batch of chunk(messages, 20)) {
+    await Promise.all(
+      batch.map(async (message) => {
+        try {
+          const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ message }),
+            signal: AbortSignal.timeout(10_000),
+          });
+          if (res.ok) delivered++;
+          else if (isUnregisteredTokenError(res.status, await res.json().catch(() => null)))
+            dead.push(message.token);
+        } catch {
+          // network failure for one device: message stays stored, app shows it on next open
+        }
+      }),
+    );
+  }
+  return { delivered, dead };
+}

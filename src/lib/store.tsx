@@ -2,6 +2,15 @@ import type React from "react";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import {
+  EMPTY_ORG,
+  activeHospitalStorageKey,
+  isContextUnavailable,
+  parseOrgContext,
+  resolveOrgState,
+  type OrgState,
+} from "./org-context";
+import { untypedRpc } from "./rpc";
 
 export type Role = "admin" | "supervisor";
 export type StressLevel = "normal" | "moderate" | "high" | "unknown";
@@ -47,6 +56,9 @@ interface AuthState {
   user: AppUser | null;
   loading: boolean;
   isDemoMode: boolean;
+  /** Hospital workspace context (multi-tenant). status "legacy" means migration 0001 is not applied. */
+  org: OrgState;
+  setActiveHospital: (hospitalId: string) => void;
   activeWard: string;
   setActiveWard: (ward: string) => void;
   enterDemoMode: () => void;
@@ -136,6 +148,26 @@ const INITIAL_NOTIFICATIONS: NotificationItem[] = [
 const g = globalThis as unknown as { __nsmAuthCtx?: React.Context<AuthState | null> };
 const Ctx = (g.__nsmAuthCtx ??= createContext<AuthState | null>(null));
 
+const DEMO_ORG: OrgState = { ...EMPTY_ORG, status: "demo" };
+
+async function loadOrg(userId: string): Promise<OrgState> {
+  try {
+    const { data, error } = await untypedRpc("my_context");
+    if (isContextUnavailable(error)) return { ...EMPTY_ORG, status: "legacy" };
+    if (error) return { ...EMPTY_ORG, status: "error" };
+    const stored = typeof window !== "undefined" ? window.localStorage.getItem(activeHospitalStorageKey(userId)) : null;
+    return resolveOrgState(parseOrgContext(data), stored);
+  } catch {
+    return { ...EMPTY_ORG, status: "error" };
+  }
+}
+
+/** In a hospital workspace the displayed role comes from that hospital's membership, never a global role. */
+function withOrgRole(user: AppUser, org: OrgState): AppUser {
+  if (org.status === "legacy") return user;
+  return { ...user, role: org.activeRole === "hospital_admin" ? "admin" : "supervisor" };
+}
+
 async function loadUser(id: string, email: string): Promise<AppUser> {
   try {
     const [{ data: profile }, { data: roles }] = await Promise.all([
@@ -154,6 +186,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AppUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [isDemoMode, setIsDemoMode] = useState(false);
+  const [org, setOrg] = useState<OrgState>(EMPTY_ORG);
   const [activeWard, setActiveWard] = useState<string>("all");
   const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
   const [supportRequests, setSupportRequests] = useState<SupportRequest[]>(INITIAL_SUPPORT_REQUESTS);
@@ -163,11 +196,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const apply = async (session: { user: { id: string; email?: string } } | null) => {
       if (!session) {
         setUser(DEMO_USER);
+        setOrg(DEMO_ORG);
         setIsDemoMode(true);
         setLoading(false);
         return;
       }
-      setUser(await loadUser(session.user.id, session.user.email ?? ""));
+      setLoading(true);
+      const [loaded, nextOrg] = await Promise.all([
+        loadUser(session.user.id, session.user.email ?? ""),
+        loadOrg(session.user.id),
+      ]);
+      setUser(withOrgRole(loaded, nextOrg));
+      setOrg(nextOrg);
       setIsDemoMode(false);
       setLoading(false);
     };
@@ -189,6 +229,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       window.localStorage.setItem("wecare-demo-mode", "true");
     }
     setUser(DEMO_USER);
+    setOrg(DEMO_ORG);
     setIsDemoMode(true);
     setLoading(false);
   };
@@ -198,7 +239,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       window.localStorage.removeItem("wecare-demo-mode");
     }
     setUser(null);
+    setOrg(EMPTY_ORG);
     setIsDemoMode(false);
+  };
+
+  // Switching workspace drops every cached query so no other organization's data can be shown.
+  const setActiveHospital = (hospitalId: string) => {
+    if (!user || isDemoMode) return;
+    const target = org.memberships.find((m) => m.hospital_id === hospitalId && m.hospital_status === "active");
+    if (!target || target.hospital_id === org.activeHospitalId) return;
+    window.localStorage.setItem(activeHospitalStorageKey(user.id), hospitalId);
+    void qc.cancelQueries();
+    qc.removeQueries();
+    const next: OrgState = { ...org, status: "ready", activeHospitalId: target.hospital_id, activeRole: target.role, departments: target.departments };
+    setOrg(next);
+    setUser(withOrgRole(user, next));
   };
 
   const logout = async () => {
@@ -260,6 +315,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         user,
         loading,
         isDemoMode,
+        org,
+        setActiveHospital,
         activeWard,
         setActiveWard,
         enterDemoMode,

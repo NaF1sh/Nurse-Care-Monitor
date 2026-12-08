@@ -11,7 +11,7 @@
 
 ## Project rules
 - Data access goes through `src/lib/queries.ts` (browser client, RLS-enforced); auth state lives in `src/lib/store.tsx`. Why: one place for queries, database policies are the security boundary.
-- Roles live in `public.user_roles` (checked via `has_role`), never on profiles; signup always gets `supervisor`, admin is granted manually. Why: prevents self-promotion.
+- Tenant roles live in `public.hospital_memberships` (per hospital; checked via `authorize_nurse_action` and the `is_hospital_*` helpers), platform admins in `public.platform_admins`, never on profiles; signup creates a profile only and access comes from an invitation or approved registration. Legacy `user_roles` grants no tenant access. Why: prevents self-promotion and cross-hospital access (see docs/architecture/).
 - `sensor_readings` and `predictions` have no browser write policies; only trusted server code (service role) writes them. Why: browsers must not fabricate readings or AI results.
 - All authenticated pages wrap content in `AppShell` (`src/components/app-shell.tsx`). Why: one shared nav and login guard.
 - Gradio transport stays in `src/lib/simulation.functions.ts`, uses named Gradio calls, and sends credentials only after an authentication rejection. Why: public Spaces need no token and credentials must stay server-side.
@@ -22,3 +22,4 @@
 - `huggingface/app.py` is an unapplied external-source logging patch, not part of the website runtime; compare with current Space source before deploying it. Why: Lovable cannot deploy to a Hugging Face repository without authenticated write access.
 - Isolated validation runs use a command-line harness with fresh subject IDs and the existing Gradio transport, recording API acknowledgements separately from sent counts. Why: a repeatable audit must not reuse showcase calibration or count unacknowledged samples as accepted.
 - Prediction readiness is derived in `src/lib/prediction-timing.ts` from whitelisted actual engine timing, sampled timestamps/counts and the dispatch deadline; missing remote timing has no numeric fallback. Why: batch readiness is not result arrival, and inactivity/API uncertainty cannot manufacture progress.
+- Every tenant row carries an immutable `hospital_id` enforced by RLS, composite foreign keys and triggers; fictional records are used only in demo mode and query keys are scoped by user, demo flag and active hospital. Why: isolation must not depend on application code or cached data.
