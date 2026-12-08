@@ -43,8 +43,9 @@ export const optionalSupabaseAuth = createMiddleware({ type: "function" }).serve
   const token = authHeader.slice("Bearer ".length);
   if (token.split(".").length !== 3) throw new Error("Unauthorized: Invalid token");
 
-  const url = process.env["SUPABASE_URL"];
-  const key = process.env["SUPABASE_PUBLISHABLE_KEY"];
+  // Fall back to the build-time public values when the host provides no runtime env.
+  const url = process.env["SUPABASE_URL"] || import.meta.env["VITE_SUPABASE_URL"];
+  const key = process.env["SUPABASE_PUBLISHABLE_KEY"] || import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"];
   if (!url || !key) throw new Error("Missing Supabase environment variable(s): SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY");
 
   const supabase = createClient<Database>(url, key, {
