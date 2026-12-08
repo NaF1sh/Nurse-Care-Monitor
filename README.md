@@ -19,3 +19,7 @@ npm run dev
 - TypeScript
 - React
 - Tailwind CSS
+
+## Nurse mobile app (Android)
+
+Download [`downloads/NurseCareMonitor.apk`](downloads/NurseCareMonitor.apk) on an Android phone and tap it to install. This test build connects to the separate demo database, not production. Source code is in [`mobile/`](mobile/).
