@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { ActionType, StressLevel } from "./store";
 import { useStore } from "./store";
+import { canQueryData, orgScopeKey } from "./org-context";
+import { untypedRpc } from "./rpc";
 
 export interface Nurse {
   id: string;
@@ -39,148 +41,165 @@ export const FALLBACK_PREDICTIONS: Prediction[] = [
   { id: "pred-005", nurse_id: "nurse-005", stress_level: "unknown", confidence: null, model_version: "v1.2-classical", api_status: "offline", created_at: new Date(Date.now() - 45 * 60 * 1000).toISOString() },
 ];
 
+const DEMO_SUPERVISORS = [
+  { id: "demo-supervisor-01", full_name: "Dr. Anika Rahman (Lead)", email: "supervisor@wecare.hospital" },
+  { id: "demo-supervisor-02", full_name: "Dr. Tariq Hasan", email: "tariq@wecare.hospital" },
+];
+
+const DEMO_ACTIONS = [
+  {
+    id: "act-01",
+    nurse_id: "nurse-001",
+    prediction_id: "pred-001",
+    action_type: "checked",
+    note: "Spoke with Nurse Ayesha. Confirmed fatigue during ICU shift, break coverage arranged.",
+    created_by: "demo-supervisor-01",
+    created_at: new Date(Date.now() - 25 * 60 * 1000).toISOString(),
+  },
+  {
+    id: "act-02",
+    nurse_id: "nurse-004",
+    prediction_id: "pred-004",
+    action_type: "recommend_rest",
+    note: "Recommended 20-minute rest after continuous surgical assistance.",
+    created_by: "demo-supervisor-01",
+    created_at: new Date(Date.now() - 65 * 60 * 1000).toISOString(),
+  },
+];
+
+/**
+ * Shared scope for every data query: account + demo flag + active hospital in the key, the hospital
+ * filter for requests, and whether data may be requested at all. Fictional records are used ONLY in
+ * the demo workspace; signed-in users get real (possibly empty) results or a real error.
+ */
+export function useDataScope() {
+  const { user, isDemoMode, org } = useStore();
+  const hospitalId = !isDemoMode && org.status === "ready" ? org.activeHospitalId : null;
+  return {
+    key: orgScopeKey(user?.id, isDemoMode, org),
+    enabled: !!user && canQueryData(isDemoMode, org),
+    isDemo: isDemoMode,
+    hospitalId,
+    role: org.activeRole,
+  };
+}
+
+// Columns added by migration 0001 are not in the generated types yet, so filter by name.
+type Filterable<T> = { filter: (column: string, operator: string, value: unknown) => T };
+function scoped<T extends Filterable<T>>(query: T, hospitalId: string | null): T {
+  return hospitalId ? query.filter("hospital_id", "eq", hospitalId) : query;
+}
+
 export function useNurses() {
-  const { user, isDemoMode } = useStore();
+  const scope = useDataScope();
   return useQuery({
-    queryKey: ["nurses", user?.id, isDemoMode],
-    enabled: !!user,
+    queryKey: [...scope.key, "nurses"],
+    enabled: scope.enabled,
     queryFn: async () => {
-      try {
-        const { data, error } = await supabase.from("nurses").select("*").order("nurse_code");
-        if (error || !data || data.length === 0) {
-          return FALLBACK_NURSES;
-        }
-        return data as Nurse[];
-      } catch {
-        return FALLBACK_NURSES;
-      }
+      if (scope.isDemo) return FALLBACK_NURSES;
+      const { data, error } = await scoped(supabase.from("nurses").select("*"), scope.hospitalId).order("nurse_code");
+      if (error) throw new Error("Could not load nurses.");
+      return (data ?? []) as Nurse[];
     },
   });
 }
 
 /** Latest prediction per nurse (RLS limits rows to accessible nurses). */
 export function useLatestPredictions() {
-  const { user } = useStore();
+  const scope = useDataScope();
   return useQuery({
-    queryKey: ["latest-predictions", user?.id],
-    enabled: !!user,
+    queryKey: [...scope.key, "latest-predictions"],
+    enabled: scope.enabled,
     queryFn: async () => {
-      try {
-        const { data, error } = await supabase.from("predictions").select("*").order("created_at", { ascending: false }).limit(1000);
-        const map = new Map<string, Prediction>();
-        if (!error && data && data.length > 0) {
-          for (const p of data as Prediction[]) {
-            if (!map.has(p.nurse_id)) map.set(p.nurse_id, p);
-          }
-          return map;
-        }
-        // Fallback demo map
-        for (const p of FALLBACK_PREDICTIONS) {
-          map.set(p.nurse_id, p);
-        }
-        return map;
-      } catch {
-        const map = new Map<string, Prediction>();
-        for (const p of FALLBACK_PREDICTIONS) {
-          map.set(p.nurse_id, p);
-        }
+      const map = new Map<string, Prediction>();
+      if (scope.isDemo) {
+        for (const p of FALLBACK_PREDICTIONS) map.set(p.nurse_id, p);
         return map;
       }
+      const { data, error } = await scoped(supabase.from("predictions").select("*"), scope.hospitalId)
+        .order("created_at", { ascending: false })
+        .limit(1000);
+      if (error) throw new Error("Could not load predictions.");
+      for (const p of (data ?? []) as Prediction[]) {
+        if (!map.has(p.nurse_id)) map.set(p.nurse_id, p);
+      }
+      return map;
     },
   });
 }
 
 /** Recent predictions across all accessible nurses, newest first (RLS limits rows). */
 export function useAllPredictions() {
-  const { user } = useStore();
+  const scope = useDataScope();
   return useQuery({
-    queryKey: ["all-predictions", user?.id],
-    enabled: !!user,
+    queryKey: [...scope.key, "all-predictions"],
+    enabled: scope.enabled,
     queryFn: async () => {
-      try {
-        const { data, error } = await supabase.from("predictions").select("*").order("created_at", { ascending: false }).limit(500);
-        if (!error && data && data.length > 0) {
-          return data as Prediction[];
-        }
-        return FALLBACK_PREDICTIONS;
-      } catch {
-        return FALLBACK_PREDICTIONS;
-      }
+      if (scope.isDemo) return FALLBACK_PREDICTIONS;
+      const { data, error } = await scoped(supabase.from("predictions").select("*"), scope.hospitalId)
+        .order("created_at", { ascending: false })
+        .limit(500);
+      if (error) throw new Error("Could not load predictions.");
+      return (data ?? []) as Prediction[];
     },
   });
 }
 
 export function useSupervisors() {
   const { user } = useStore();
+  const scope = useDataScope();
   return useQuery({
-    queryKey: ["supervisors", user?.id],
-    enabled: user?.role === "admin",
-    queryFn: async () => {
-      try {
-        const { data, error } = await supabase.rpc("list_supervisors");
-        if (error || !data) {
-          return [
-            { id: "demo-supervisor-01", full_name: "Dr. Anika Rahman (Lead)", email: "supervisor@wecare.hospital" },
-            { id: "demo-supervisor-02", full_name: "Dr. Tariq Hasan", email: "tariq@wecare.hospital" },
-          ];
-        }
-        return data;
-      } catch {
-        return [
-          { id: "demo-supervisor-01", full_name: "Dr. Anika Rahman (Lead)", email: "supervisor@wecare.hospital" },
-          { id: "demo-supervisor-02", full_name: "Dr. Tariq Hasan", email: "tariq@wecare.hospital" },
-        ];
-      }
+    queryKey: [...scope.key, "supervisors"],
+    enabled: scope.enabled && (scope.isDemo || user?.role === "admin"),
+    queryFn: async (): Promise<{ id: string; full_name: string; email: string }[]> => {
+      if (scope.isDemo) return DEMO_SUPERVISORS;
+      const { data, error } = scope.hospitalId
+        ? await untypedRpc("list_hospital_supervisors", { _hospital_id: scope.hospitalId })
+        : await untypedRpc("list_supervisors");
+      if (error) throw new Error("Could not load supervisors.");
+      return (Array.isArray(data) ? data : []) as { id: string; full_name: string; email: string }[];
     },
   });
 }
 
 export function useProfileNames(ids: (string | null)[]) {
+  const scope = useDataScope();
   const unique = [...new Set(ids.filter((x): x is string => !!x))].sort();
   return useQuery({
-    queryKey: ["profile-names", unique],
-    enabled: unique.length > 0,
+    queryKey: [...scope.key, "profile-names", unique],
+    enabled: scope.enabled && unique.length > 0,
     queryFn: async () => {
-      try {
-        const { data, error } = await supabase.rpc("profile_names", { ids: unique });
-        const map = new Map<string, string>();
-        if (!error && data) {
-          data.forEach((p) => map.set(p.id, p.full_name));
-        }
-        // Fallbacks
-        map.set("demo-supervisor-01", "Dr. Anika Rahman (Lead)");
-        map.set("demo-supervisor-02", "Dr. Tariq Hasan");
-        return map;
-      } catch {
-        const map = new Map<string, string>();
-        map.set("demo-supervisor-01", "Dr. Anika Rahman (Lead)");
-        map.set("demo-supervisor-02", "Dr. Tariq Hasan");
+      const map = new Map<string, string>();
+      if (scope.isDemo) {
+        for (const s of DEMO_SUPERVISORS) map.set(s.id, s.full_name);
         return map;
       }
+      const { data, error } = await supabase.rpc("profile_names", { ids: unique });
+      if (error) throw new Error("Could not load names.");
+      data?.forEach((p) => map.set(p.id, p.full_name));
+      return map;
     },
   });
 }
 
 export function useNurseDetail(id: string) {
-  const { user } = useStore();
+  const scope = useDataScope();
   return useQuery({
-    queryKey: ["nurse", id, user?.id],
-    enabled: !!user,
+    queryKey: [...scope.key, "nurse", id],
+    enabled: scope.enabled,
     queryFn: async () => {
-      try {
+      if (!scope.isDemo) {
         const [n, r, p] = await Promise.all([
-          supabase.from("nurses").select("*").eq("id", id).maybeSingle(),
+          scoped(supabase.from("nurses").select("*"), scope.hospitalId).eq("id", id).maybeSingle(),
           supabase.from("sensor_readings").select("*").eq("nurse_id", id).order("recorded_at", { ascending: false }).limit(1),
           supabase.from("predictions").select("*").eq("nurse_id", id).order("created_at", { ascending: false }).limit(20),
         ]);
-        if (n.data) {
-          return { nurse: n.data as Nurse, reading: r.data?.[0] ?? null, predictions: (p.data ?? []) as Prediction[] };
-        }
-      } catch {
-        // Fallback
+        if (n.error) throw new Error("Could not load nurse.");
+        if (!n.data) return null;
+        // Raw readings are visible only to the nurse themself (RLS); supervisors get none.
+        return { nurse: n.data as Nurse, reading: r.data?.[0] ?? null, predictions: (p.data ?? []) as Prediction[] };
       }
 
-      // Check fallback
       const foundNurse = FALLBACK_NURSES.find((n) => n.id === id || n.nurse_code === id) ?? FALLBACK_NURSES[0];
       const foundPred = FALLBACK_PREDICTIONS.find((p) => p.nurse_id === foundNurse.id);
       return {
@@ -208,10 +227,11 @@ export const DEMO_READ_ONLY_MESSAGE = "Demo mode is read-only. Sign in to save c
 
 export function useSaveNurse() {
   const qc = useQueryClient();
-  const { isDemoMode } = useStore();
+  const scope = useDataScope();
   return useMutation({
     mutationFn: async (n: Partial<Nurse> & { nurse_code: string; full_name: string }) => {
-      if (isDemoMode) throw new Error(DEMO_READ_ONLY_MESSAGE);
+      if (scope.isDemo) throw new Error(DEMO_READ_ONLY_MESSAGE);
+      if (scope.hospitalId && scope.role !== "hospital_admin") throw new Error("Only hospital administrators can edit nurses.");
       const payload = {
         nurse_code: n.nurse_code.trim(),
         full_name: n.full_name.trim(),
@@ -220,92 +240,73 @@ export function useSaveNurse() {
         device_code: n.device_code?.trim() || null,
         is_active: n.is_active ?? true,
       };
+      // New nurses belong to the active hospital; ownership of existing rows is never sent.
+      const insertPayload = (scope.hospitalId ? { ...payload, hospital_id: scope.hospitalId } : payload) as typeof payload;
       const { error } = n.id
         ? await supabase.from("nurses").update(payload).eq("id", n.id)
-        : await supabase.from("nurses").insert(payload);
+        : await supabase.from("nurses").insert(insertPayload);
       if (error) {
-        throw new Error(error.code === "23505" ? "That Nurse ID already exists." : "Could not save nurse.");
+        throw new Error(error.code === "23505" ? "That Nurse ID already exists in this hospital." : "Could not save nurse.");
       }
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["nurses"] }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: scope.key }),
   });
 }
 
 export function useActions() {
-  const { user } = useStore();
+  const scope = useDataScope();
   return useQuery({
-    queryKey: ["actions", user?.id],
-    enabled: !!user,
+    queryKey: [...scope.key, "actions"],
+    enabled: scope.enabled,
     queryFn: async () => {
-      try {
-        const { data, error } = await supabase.from("manual_actions").select("*").order("created_at", { ascending: false }).limit(200);
-        if (!error && data && data.length > 0) return data;
-      } catch {
-        // Fallback
-      }
-      return [
-        {
-          id: "act-01",
-          nurse_id: "nurse-001",
-          prediction_id: "pred-001",
-          action_type: "checked",
-          note: "Spoke with Nurse Ayesha. Confirmed fatigue during ICU shift, break coverage arranged.",
-          created_by: "demo-supervisor-01",
-          created_at: new Date(Date.now() - 25 * 60 * 1000).toISOString(),
-        },
-        {
-          id: "act-02",
-          nurse_id: "nurse-004",
-          prediction_id: "pred-004",
-          action_type: "recommend_rest",
-          note: "Recommended 20-minute rest after continuous surgical assistance.",
-          created_by: "demo-supervisor-01",
-          created_at: new Date(Date.now() - 65 * 60 * 1000).toISOString(),
-        },
-      ];
+      if (scope.isDemo) return DEMO_ACTIONS;
+      const { data, error } = await scoped(supabase.from("manual_actions").select("*"), scope.hospitalId)
+        .order("created_at", { ascending: false })
+        .limit(200);
+      if (error) throw new Error("Could not load actions.");
+      return data ?? [];
     },
   });
 }
 
 export function useNurseActions(nurseId: string) {
-  const { user } = useStore();
+  const scope = useDataScope();
   return useQuery({
-    queryKey: ["actions", "nurse", nurseId, user?.id],
-    enabled: !!user,
+    queryKey: [...scope.key, "actions", "nurse", nurseId],
+    enabled: scope.enabled,
     queryFn: async () => {
-      try {
-        const { data, error } = await supabase.from("manual_actions").select("*").eq("nurse_id", nurseId).order("created_at", { ascending: false }).limit(100);
-        if (!error && data) return data;
-      } catch {
-        // Fallback
-      }
-      return [];
+      if (scope.isDemo) return DEMO_ACTIONS.filter((a) => a.nurse_id === nurseId);
+      const { data, error } = await supabase.from("manual_actions").select("*").eq("nurse_id", nurseId).order("created_at", { ascending: false }).limit(100);
+      if (error) throw new Error("Could not load actions.");
+      return data ?? [];
     },
   });
 }
 
 export function useAddAction() {
   const qc = useQueryClient();
-  const { user, isDemoMode } = useStore();
+  const { user } = useStore();
+  const scope = useDataScope();
   return useMutation({
     mutationFn: async (a: { nurse_id: string; prediction_id: string | null; action_type: ActionType; note: string }) => {
       if (!user) throw new Error("Not signed in");
-      if (isDemoMode) throw new Error(DEMO_READ_ONLY_MESSAGE);
+      if (scope.isDemo) throw new Error(DEMO_READ_ONLY_MESSAGE);
+      // hospital_id is derived from the nurse by the database; the client never chooses ownership.
       const { error } = await supabase.from("manual_actions").insert({ ...a, note: a.note || null, created_by: user.id });
       if (error) throw new Error("Could not save action.");
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["actions"] }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: scope.key }),
   });
 }
 
 
 /** Read-only real telemetry for the overview. No synthetic fallback. */
 export function useOverviewReadings(ids: string[]) {
-  const { user, isDemoMode } = useStore();
+  const scope = useDataScope();
   const unique = [...new Set(ids)].sort();
   return useQuery({
-    queryKey: ["overview-readings", user?.id, unique],
-    enabled: !!user && !isDemoMode && unique.length > 0,
+    queryKey: [...scope.key, "overview-readings", unique],
+    enabled: scope.enabled && !scope.isDemo && unique.length > 0,
     refetchInterval: 30_000,
     queryFn: async () => {
       const pairs = await Promise.all(unique.map(async (id) => {

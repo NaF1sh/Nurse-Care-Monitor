@@ -51,7 +51,9 @@ interface NavSection {
 }
 
 export function AppShell({ title, children }: { title: string; children: ReactNode }) {
-  const { user, loading, logout, isDemoMode, activeWard, setActiveWard, notifications, supportRequests } = useStore();
+  const { user, loading, logout, isDemoMode, org, setActiveHospital, activeWard, setActiveWard, notifications, supportRequests } = useStore();
+  const usableWorkspaces = org.memberships.filter((m) => m.hospital_status === "active");
+  const activeWorkspace = usableWorkspaces.find((m) => m.hospital_id === org.activeHospitalId);
   const t = useT();
   const navigate = useNavigate();
   const location = useLocation();
@@ -450,7 +452,22 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
 
             <div className="hidden md:flex items-center gap-2 pl-2 border-l border-[#E1E6E1]">
               <span className="h-2 w-2 rounded-full bg-[#005859]" />
-              <span className="text-xs font-medium text-[#08242d]">{isDemoMode ? "Demo workspace" : "Supervisor workspace"}</span>
+              {!isDemoMode && usableWorkspaces.length > 1 ? (
+                <select
+                  aria-label="Hospital workspace"
+                  className="text-xs font-medium text-[#08242d] bg-transparent border border-[#E1E6E1] rounded-md px-1 py-0.5"
+                  value={org.activeHospitalId ?? ""}
+                  onChange={(e) => setActiveHospital(e.target.value)}
+                >
+                  {usableWorkspaces.map((m) => (
+                    <option key={m.hospital_id} value={m.hospital_id}>{m.hospital_name}</option>
+                  ))}
+                </select>
+              ) : (
+                <span className="text-xs font-medium text-[#08242d]">
+                  {isDemoMode ? "Demo workspace" : activeWorkspace ? activeWorkspace.hospital_name : "Supervisor workspace"}
+                </span>
+              )}
             </div>
           </div>
         </header>
@@ -458,9 +475,31 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
         {/* Main Workspace Content */}
         <main className="wc-shell-main flex-1 p-4 md:p-6 lg:p-8 max-w-[1600px] w-full mx-auto">
           {loading && <BrandLoading />}
-          {children}
+          {!loading && !isDemoMode && (org.status === "onboarding" || org.status === "error") ? (
+            <WorkspaceGate status={org.status} emailVerified={org.emailVerified} hasSuspended={org.memberships.length > 0} />
+          ) : (
+            children
+          )}
         </main>
       </div>
+    </div>
+  );
+}
+
+/** Signed-in accounts without an active hospital workspace see no operational data (and no fictional data). */
+function WorkspaceGate({ status, emailVerified, hasSuspended }: { status: "onboarding" | "error"; emailVerified: boolean; hasSuspended: boolean }) {
+  const message =
+    status === "error"
+      ? "Your hospital workspace could not be loaded. Please try again shortly."
+      : hasSuspended
+        ? "Your hospital workspace is currently unavailable (suspended or pending). Contact your hospital administrator."
+        : emailVerified
+          ? "Your account is not yet a member of a hospital. Ask your hospital administrator for an invitation, or submit a hospital registration request."
+          : "Verify your email address, then ask your hospital administrator for an invitation.";
+  return (
+    <div role="status" className="rounded-2xl border border-[#E2E7EF] bg-white p-12 text-center">
+      <p className="text-sm font-bold text-[#08242d]">{status === "error" ? "Workspace unavailable" : "Workspace setup required"}</p>
+      <p className="mt-2 text-sm text-[#64748B]">{message}</p>
     </div>
   );
 }

@@ -9,7 +9,7 @@
 | `HF_ENDPOINT_URL` | **not yet set** | Hugging Face model endpoint. Needed for Phase 3. |
 
 ## Database
-Tables: `profiles`, `user_roles`, `nurses`, `sensor_readings`, `predictions`, `manual_actions` (migrations in `drizzle/migrations`).
+Tables: `profiles`, `user_roles`, `nurses`, `sensor_readings`, `predictions`, `manual_actions` (migrations in `drizzle/migrations`). Migration `0001_multi_hospital_foundation` (multi-hospital tenancy, not yet applied) is described in `docs/architecture/migration.md`.
 - RLS is on for every table.
 - New sign-ups always get the `supervisor` role. Admin is granted only by a trusted operator:
   `insert into public.user_roles(user_id, role) select id, 'admin' from auth.users where email = '<email>';`
