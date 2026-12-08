@@ -36,3 +36,4 @@ dist-ssr
 # Local credentials; existing tracked public configuration is retained
 .env.local
 .env.*.local
+.vercel

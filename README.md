@@ -2,21 +2,13 @@
 
 Nurse Care Monitor is a nurse monitoring and workforce support platform built with React, TypeScript, TanStack Start, Tailwind CSS, and Supabase.
 
-## Build with Lovable
-
-Open your project in the [Lovable editor](https://lovable.dev) and keep building.
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
-- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
-
 ## Development
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
 
 ```sh
-git clone https://github.com/NaF1sh/We-Care.git
-cd We-Care
+git clone https://github.com/NaF1sh/Nurse-Care-Monitor.git
+cd Nurse-Care-Monitor
 npm i
 npm run dev
 ```
@@ -27,3 +19,7 @@ npm run dev
 - TypeScript
 - React
 - Tailwind CSS
+
+## Nurse mobile app (Android)
+
+Download [`downloads/NurseCareMonitor.apk`](downloads/NurseCareMonitor.apk) on an Android phone and tap it to install. This test build connects to the separate demo database, not production. Source code is in [`mobile/`](mobile/).
