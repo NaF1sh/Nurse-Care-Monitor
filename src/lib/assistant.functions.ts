@@ -76,6 +76,8 @@ export const askNurseCare = createServerFn({ method: "POST" })
     const cfg = toolConfig();
     const contents: Content[] = data.messages.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.text }] }));
     const used: string[] = [];
+    // One overall budget so the user never waits more than about 40 seconds.
+    const deadline = Date.now() + 40_000;
 
     for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
       const body = JSON.stringify({ systemInstruction: { parts: [{ text: SYSTEM }] }, contents, tools: TOOLS, generationConfig: { temperature: 0.3, maxOutputTokens: 600 } });
@@ -83,13 +85,15 @@ export const askNurseCare = createServerFn({ method: "POST" })
       let model = models[0]!;
       attempts: for (const m of models) {
         for (let attempt = 0; attempt < 2; attempt++) {
+          const left = deadline - Date.now();
+          if (left < 3_000) break attempts;
           model = m;
           try {
             res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
               method: "POST",
               headers: { "Content-Type": "application/json", "x-goog-api-key": key },
               body,
-              signal: AbortSignal.timeout(25_000),
+              signal: AbortSignal.timeout(Math.min(15_000, left)),
             });
           } catch {
             res = null;
@@ -100,7 +104,7 @@ export const askNurseCare = createServerFn({ method: "POST" })
           await new Promise((r) => setTimeout(r, 800));
         }
       }
-      if (!res) return { ok: false, reason: "model_error", text: "Could not reach Gemini. Try again in a moment." };
+      if (!res) return { ok: false, reason: "model_error", text: "Gemini did not answer in time (Google's free tier is busy). Try again in a minute." };
       if (res.status === 429) return { ok: false, reason: "rate_limited", text: "The free Gemini limit is used up for now. Try again in a minute (or tomorrow if the daily limit is reached)." };
       if (res.status === 503 || res.status === 500) return { ok: false, reason: "model_error", text: "Gemini is busy right now (Google's free tier is overloaded). Try again in a minute." };
       if (!res.ok) {
