@@ -15,6 +15,7 @@ const MAX_TOOL_ROUNDS = 4;
 
 const SYSTEM = `You are "Ask NurseCare", the assistant inside NurseCare Monitor, a hospital staff-capacity dashboard.
 Answer questions about wards and nurses using the tools. Always call a tool for live facts; never invent nurses, numbers or states.
+For questions about how NurseCare works, its rules, privacy (who sees what), the band, the AI model, rest, reports or fairness, call search_handbook and answer only from the passages it returns, naming the source in brackets like [Privacy and who sees what]. If the handbook does not cover it, say so.
 Status words: Available, Limited, At capacity. Ward strain: Stable, Elevated, High, Critical.
 Stress levels come from an AI model on simulated band readings (states NORMAL, ALERT = early warning, HIGH_STRESS). Never call them a medical diagnosis.
 Recommendations are suggestions; the charge nurse decides. You cannot send requests or change anything; if asked, point to the "Request a nurse" page.
@@ -26,6 +27,7 @@ const TOOLS = [{
     { name: "get_ward_status", description: "Hospital-wide summary and each ward's strain with counts of Available, Limited and At capacity nurses.", parameters: { type: "object", properties: {} } },
     { name: "list_nurses", description: "Nurses on shift with status and reasons. Optionally one ward.", parameters: { type: "object", properties: { ward: { type: "string", description: "ICU, Emergency, Pediatrics, Surgery or General" } } } },
     { name: "recommend_nurse", description: "Who should take a request on a ward, and who is skipped and why. Does not send anything.", parameters: { type: "object", properties: { ward: { type: "string" }, need: { type: "string", enum: Object.keys(NEEDS), description: "admission, help (with a patient), task (meds/vitals) or break (cover)" }, urgent: { type: "boolean" } }, required: ["ward", "need"] } },
+    { name: "search_handbook", description: "Search the NurseCare handbook (privacy, who sees what, the band and AI model, capacity colours, fair assignment, rest, reports, SOS). Use for any 'how/why/who can' question about the product.", parameters: { type: "object", properties: { query: { type: "string", description: "The question in English" } }, required: ["query"] } },
     { name: "get_band_history", description: "How a band nurse's AI stress result changed recently. Band nurses: Ayesha, Rahim, Fatema, Karim, Salma.", parameters: { type: "object", properties: { nurse: { type: "string" }, minutes: { type: "integer" } }, required: ["nurse"] } },
   ],
 }];
@@ -38,7 +40,7 @@ function toolConfig(): ToolConfig {
   };
 }
 
-async function runTool(name: string, args: Record<string, unknown>, cfg: ToolConfig): Promise<string> {
+async function runTool(name: string, args: Record<string, unknown>, cfg: ToolConfig, key: string): Promise<string> {
   const str = (v: unknown) => (typeof v === "string" ? v.slice(0, 60) : "");
   switch (name) {
     case "get_ward_status": return getWardStatus(cfg);
@@ -46,6 +48,10 @@ async function runTool(name: string, args: Record<string, unknown>, cfg: ToolCon
     case "recommend_nurse": {
       const need = (Object.keys(NEEDS) as Need[]).includes(args["need"] as Need) ? (args["need"] as Need) : "help";
       return recommendNurse(cfg, str(args["ward"]), need, args["urgent"] === true);
+    }
+    case "search_handbook": {
+      const { searchHandbook } = await import("./rag.server");
+      return searchHandbook(key, typeof args["query"] === "string" ? args["query"] : "");
     }
     case "get_band_history": return getBandHistory(cfg, str(args["nurse"]), typeof args["minutes"] === "number" ? args["minutes"] : 60);
     default: return `Unknown tool ${name}.`;
@@ -125,7 +131,7 @@ export const askNurseCare = createServerFn({ method: "POST" })
       for (const p of calls) {
         const { name, args } = p.functionCall!;
         used.push(name);
-        results.push({ functionResponse: { name, response: { result: await runTool(name, args ?? {}, cfg) } } });
+        results.push({ functionResponse: { name, response: { result: await runTool(name, args ?? {}, cfg, key) } } });
       }
       contents.push({ role: "user", parts: results });
     }

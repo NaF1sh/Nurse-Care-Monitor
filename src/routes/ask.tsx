@@ -15,6 +15,7 @@ const SUGGESTIONS = [
   "Which ward needs help right now?",
   "Who in ICU can take an urgent admission?",
   "How has Ayesha's stress changed in the last hour?",
+  "Who can see my stress data?",
   "Emergency e ke ke available?",
 ];
 
@@ -23,6 +24,7 @@ const TOOL_LABEL: Record<string, string> = {
   list_nurses: "checked nurses on shift",
   recommend_nurse: "ran the assignment logic",
   get_band_history: "read band history",
+  search_handbook: "searched the NurseCare handbook",
 };
 
 type Msg = ChatTurn & { tools?: string[]; error?: boolean };
