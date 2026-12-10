@@ -149,6 +149,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
       title: "WORKSPACE",
       items: [
         { to: "/", label: "Dashboard", icon: LayoutDashboard },
+        { to: "/capacity", label: "Ward capacity", icon: Activity },
         { to: "/nurses", label: "Nurses", icon: Users },
         { to: "/predictions", label: "Predictions", icon: Sparkles },
         { to: "/actions", label: "Manual actions", icon: ClipboardList },
@@ -162,6 +163,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
       items: [
         { to: "/wards", label: "Wards", icon: Building2 },
         { to: "/staff", label: "Staff directory", icon: UserCheck },
+        { to: "/reports", label: "Nurse reports", icon: ClipboardList },
         { to: "/analytics", label: "Analytics", icon: BarChart3 },
         { to: "/activity", label: "Activity history", icon: History },
       ],
