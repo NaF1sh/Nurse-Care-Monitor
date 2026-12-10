@@ -25,6 +25,8 @@ export interface SendNotificationsResult {
   rejected: number;
   devices_notified: number;
   push_status: "sent" | "no_devices" | "unavailable" | "failed";
+  /** Why push is unavailable; names the problem only, never any part of the secret. */
+  push_problem?: "missing" | "not_json" | "missing_fields";
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -87,9 +89,13 @@ export const sendNurseNotifications = createServerFn({ method: "POST" })
     };
     if (created.length === 0) return result;
 
-    const { parseServiceAccount, sendFcm } = await import("./fcm.server");
-    const serviceAccount = parseServiceAccount(process.env["FIREBASE_SERVICE_ACCOUNT_JSON"]);
-    if (!serviceAccount) return { ...result, push_status: "unavailable" }; // stored; shown on next app open
+    const { readServiceAccount, sendFcm } = await import("./fcm.server");
+    const key = readServiceAccount(process.env["FIREBASE_SERVICE_ACCOUNT_JSON"]);
+    if (!key.ok) {
+      console.error(JSON.stringify({ event: "push_unavailable", problem: key.problem }));
+      return { ...result, push_status: "unavailable", push_problem: key.problem }; // stored; shown on next app open
+    }
+    const serviceAccount = key.account;
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const adminRpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as RpcFn;

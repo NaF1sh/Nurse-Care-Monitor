@@ -94,3 +94,21 @@ describe("send input validation", () => {
     expect(() => validateSendInput({ ...base, message: "x".repeat(1001) })).toThrow(/Message/);
   });
 });
+
+import { readServiceAccount } from "@/lib/fcm.server";
+
+describe("readServiceAccount", () => {
+  const json = JSON.stringify({ project_id: "p", client_email: "e@p.iam.gserviceaccount.com", private_key: "k" });
+  it("names the problem without exposing the value", () => {
+    expect(readServiceAccount(undefined)).toEqual({ ok: false, problem: "missing" });
+    expect(readServiceAccount("  ")).toEqual({ ok: false, problem: "missing" });
+    expect(readServiceAccount("{not json")).toEqual({ ok: false, problem: "not_json" });
+    expect(readServiceAccount(JSON.stringify({ project_info: {} }))).toEqual({ ok: false, problem: "missing_fields" });
+  });
+  it("accepts raw, quoted and base64-encoded keys", () => {
+    for (const v of [json, `'${json}'`, `\n${json}\n`, Buffer.from(json).toString("base64")]) {
+      const r = readServiceAccount(v);
+      expect(r.ok && r.account.project_id).toBe("p");
+    }
+  });
+});
