@@ -70,9 +70,9 @@ export function publishSimStress(name: string, ward: string, level: StressLevel,
 
 function alertFor(name: string, ward: string, from: SimStress["level"] | undefined, to: SimStress["level"]): Omit<LiveAlert, "id" | "at"> | null {
   if (to === "high") return { level: "urgent", title: `${name}: high stress detected`, detail: "From her band (AI). Avoid giving her new heavy work.", ward, href: "/" };
-  if (to === "moderate" && from !== "high") return { level: "warning", title: `${name}: stress rising`, detail: "From her band (AI). Ward now is updated.", ward, href: "/" };
+  if (to === "moderate" && from !== "high") return { level: "warning", title: `${name}: stress rising`, detail: "Early warning from the AI model (ALERT). Ward now is updated.", ward, href: "/" };
   if (from && to === "normal") return { level: "good", title: `${name}: stress back to normal`, detail: "From her band (AI). She can take work again.", ward, href: "/" };
-  if (from === "high" && to === "moderate") return { level: "info", title: `${name}: stress easing`, detail: "From her band (AI). Ward now is updated.", ward, href: "/" };
+  if (from === "high" && to === "moderate") return { level: "info", title: `${name}: stress easing`, detail: "Early warning from the AI model (ALERT). Ward now is updated.", ward, href: "/" };
   return null;
 }
 
