@@ -124,3 +124,74 @@
     -moz-osx-font-smoothing: grayscale;
   }
 }
+
+/* Calm lagoon theme (main pages) and Night shift mode. */
+:root {
+  --lg-ink: #1F3B3D;
+  --lg-ink2: #24423F;
+  --lg-body: #4A6466;
+  --lg-muted: #5E7678;
+  --lg-faint: #8AA0A1;
+  --lg-line: #D3E4E2;
+  --lg-line2: #E4EEEC;
+  --lg-teal: #2F7A78;
+  --lg-tealbg: #E4F1EF;
+  --lg-tealbg2: #CFE6E2;
+  --lg-page: #EAF3F2;
+  --lg-surface: #FFFFFF;
+  --lg-surface2: #F5FAF9;
+  --lg-okt: #2F6B4D;
+  --lg-okbg: #DDF0E6;
+  --lg-ok: #5FAE85;
+  --lg-warnt: #7A5A1E;
+  --lg-warnbg: #F7EDD5;
+  --lg-warn: #E2B45C;
+  --lg-badt: #8A3F35;
+  --lg-badbg: #F8E2DC;
+  --lg-bad: #CF6F6A;
+  --lg-coral: #EE9A82;
+  --lg-infot: #3F6E8A;
+  --lg-infobg: #E3EEF4;
+  --lg-on: #FFFFFF;
+}
+.night {
+  --lg-ink: #E4E7EC;
+  --lg-ink2: #D5DBE3;
+  --lg-body: #B9C1CC;
+  --lg-muted: #9AA3B2;
+  --lg-faint: #7D8797;
+  --lg-line: #364051;
+  --lg-line2: #2E3746;
+  --lg-teal: #8FBFA9;
+  --lg-tealbg: #2A3A40;
+  --lg-tealbg2: #2F4A45;
+  --lg-page: #1E2430;
+  --lg-surface: #262E3C;
+  --lg-surface2: #222936;
+  --lg-okt: #A6D9BC;
+  --lg-okbg: #2B4238;
+  --lg-ok: #7CC49E;
+  --lg-warnt: #EBCB8B;
+  --lg-warnbg: #4A3F26;
+  --lg-warn: #D9B36A;
+  --lg-badt: #F0A8AE;
+  --lg-badbg: #4A2E33;
+  --lg-bad: #E08A90;
+  --lg-coral: #E8A08A;
+  --lg-infot: #A9C8DE;
+  --lg-infobg: #2A3646;
+  --lg-on: #13201B;
+  color-scheme: dark;
+}
+.wc-shell { transition: background-color .3s, color .3s; }
+.night {
+  --background: var(--lg-page); --foreground: var(--lg-ink);
+  --card: var(--lg-surface); --card-foreground: var(--lg-ink);
+  --popover: var(--lg-surface); --popover-foreground: var(--lg-ink);
+  --secondary: var(--lg-tealbg); --secondary-foreground: var(--lg-ink);
+  --muted: var(--lg-tealbg); --muted-foreground: var(--lg-muted);
+  --accent: var(--lg-tealbg2); --accent-foreground: var(--lg-teal);
+  --border: var(--lg-line); --input: var(--lg-line);
+}
+.night select, .night input, .night textarea { background-color: var(--lg-surface2); color: var(--lg-ink); }
+.night .wc-shell-nav .brand-logo, .night .wc-shell-header .brand-logo { background: #EAF3F2; border-radius: 8px; padding: 2px 6px; }

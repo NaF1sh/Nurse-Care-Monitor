@@ -1,11 +1,11 @@
 /* WeCare / Studio. Scoped to the new workspace; no reset of existing clinical pages. */
-.wc-shell{--wc-canvas:#F4F8F8;--wc-ink:#08242d;--wc-accent:#005859;--wc-muted:#667477;--wc-line:#e3e6e2;background:var(--wc-canvas)!important;color:var(--wc-ink)!important;font-family:Inter,Geist,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important}
-.wc-shell-nav{background:#ffffff!important;border-color:#e3e6e2!important}
+.wc-shell{--wc-canvas:var(--lg-page);--wc-ink:var(--lg-ink);--wc-accent:var(--lg-teal);--wc-muted:var(--lg-muted);--wc-line:var(--lg-line);background:var(--wc-canvas)!important;color:var(--wc-ink)!important;font-family:Inter,Geist,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important}
+.wc-shell-nav{background:var(--lg-surface)!important;border-color:var(--lg-line)!important}
 .wc-shell-nav nav a{font-size:13px!important;min-height:36px;line-height:1.35;border-radius:7px!important}
-.wc-shell-nav nav a[class*="bg-[#edf5f4]"]{background:#e5eeeb!important;color:#005859!important}
-.wc-shell-nav nav a:hover{background:#edf1ed!important}
+.wc-shell-nav nav a[class*="bg-[var(--lg-tealbg)]"]{background:var(--lg-tealbg2)!important;color:var(--lg-teal)!important}
+.wc-shell-nav nav a:hover{background:var(--lg-tealbg)!important}
 .wc-shell-nav nav a svg{width:17px;height:17px}
-.wc-shell-header{background:#ffffff!important;border-color:#e3e6e2!important;height:64px!important}
+.wc-shell-header{background:var(--lg-surface)!important;border-color:var(--lg-line)!important;height:64px!important}
 .wc-shell-header button,.wc-shell-header select,.wc-shell-header a{font-size:13px!important}
 .wc-shell-main{padding:clamp(18px,3vw,42px)!important;max-width:1700px!important}
 .wc-overview,.wc-sheet{--paper:#fff;--ink:#08242d;--muted:#657174;--line:#e3e6e2;--accent:#005859;--accent-hover:#00575a;--soft:#e4f0eb;--normal:#267b65;--moderate:#99621a;--high:#ad483b;--unknown:#737b80;font-size:14px;line-height:1.5;color:var(--ink);font-feature-settings:"tnum";font-family:Inter,Geist,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}

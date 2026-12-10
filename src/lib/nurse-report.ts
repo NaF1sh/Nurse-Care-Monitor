@@ -73,6 +73,8 @@ export interface NurseReport {
   generatedAt: string;
   generatedBy: string;
   summary: string;
+  /** The day-by-day records in the range, for charts. */
+  daily: DailyRecord[];
   duty: DutyPart;
   wellbeing: WellbeingPart;
   /** What a manager may see from the wellbeing part: a flag only, and only with consent. */
@@ -166,6 +168,7 @@ export function buildReport(args: {
     generatedAt: new Date(args.now ?? Date.now()).toISOString(),
     generatedBy: args.generatedBy,
     summary,
+    daily: days,
     duty,
     wellbeing,
     managerFlag,

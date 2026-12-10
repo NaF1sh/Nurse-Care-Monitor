@@ -1,0 +1,226 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { AlertTriangle, CheckCircle2, Clock, Loader2, RotateCcw, Send, Smartphone, XCircle } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AppShell } from "@/components/app-shell";
+import { Button } from "@/components/ui/button";
+import { applyReply, applyTimeout, nextStep, ANSWER_TIMEOUT_MS, type Attempt } from "@/lib/auto-assign";
+import { recommendForRequest, type NurseState } from "@/lib/capacity";
+import { demoShift } from "@/lib/capacity-demo";
+import { sendNurseNotifications } from "@/lib/notifications.functions";
+import { useLatestPredictions, useNurses, useSentNotifications } from "@/lib/queries";
+import { isStale, useStore, WARDS } from "@/lib/store";
+import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute("/request")({
+  head: () => ({ meta: [{ title: "Request a nurse — NurseCare Monitor" }, { name: "description", content: "Ask for a nurse in one step; NurseCare finds the nurse with room and sends her the details." }] }),
+  component: () => (
+    <AppShell title="Request a nurse">
+      <RequestPage />
+    </AppShell>
+  ),
+});
+
+const NEEDS = [
+  { value: "admission", label: "New admission", heavy: true },
+  { value: "help", label: "Help with a patient", heavy: true },
+  { value: "task", label: "Medication or vitals", heavy: false },
+  { value: "break", label: "Cover a break", heavy: false },
+] as const;
+type Need = (typeof NEEDS)[number]["value"];
+
+interface ActiveRequest {
+  ward: string;
+  bed: string;
+  need: Need;
+  urgent: boolean;
+  note: string;
+  ranked: string[];
+  attempts: Attempt[];
+}
+
+function RequestPage() {
+  const { isDemoMode, user, org, addNotification } = useStore();
+  const demo = Boolean(isDemoMode || user?.isDemo);
+  const live = !demo && org.status === "ready";
+  const nursesQ = useNurses();
+  const predsQ = useLatestPredictions();
+  const sentQ = useSentNotifications();
+  const sendToPhones = useServerFn(sendNurseNotifications);
+
+  const team: NurseState[] = useMemo(() => {
+    if (demo) return demoShift();
+    return (nursesQ.data ?? []).filter((n) => n.is_active).map((n) => {
+      const p = predsQ.data?.get(n.id);
+      const fresh = p && p.api_status === "ok" && !isStale(p.created_at);
+      return { id: n.id, name: n.full_name, ward: n.ward ?? "Unassigned", onDuty: true, stress: fresh ? p.stress_level : "unknown", trend: "unknown" };
+    });
+  }, [demo, nursesQ.data, predsQ.data]);
+  const wards = useMemo(() => {
+    const present = new Set(team.map((n) => n.ward));
+    return [...WARDS.filter((w) => present.has(w)), ...[...present].filter((w) => !WARDS.includes(w))];
+  }, [team]);
+
+  const [ward, setWard] = useState("ICU");
+  const [bed, setBed] = useState("");
+  const [need, setNeed] = useState<Need>("admission");
+  const [urgent, setUrgent] = useState(true);
+  const [note, setNote] = useState("");
+  const [req, setReq] = useState<ActiveRequest | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const sendingRef = useRef(false);
+  const activeWard = wards.includes(ward) ? ward : wards[0] ?? ward;
+  const nameOf = (id: string) => team.find((n) => n.id === id)?.name ?? "Nurse";
+  const needLabel = (v: Need) => NEEDS.find((n) => n.value === v)!.label;
+
+  // Clock for countdowns and timeouts; live mode also checks replies every 5 seconds.
+  useEffect(() => {
+    if (!req) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    const r = live ? setInterval(() => void sentQ.refetch(), 5000) : null;
+    return () => { clearInterval(t); if (r) clearInterval(r); };
+  }, [req, live]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Live: pick up the nurse's Accept / Decline from the phone app.
+  useEffect(() => {
+    if (!live || !req || !sentQ.data) return;
+    let attempts = req.attempts;
+    for (const a of attempts) {
+      if (a.state !== "waiting" || !a.messageId) continue;
+      const m = sentQ.data.find((x) => x.id === a.messageId);
+      if (m?.response) attempts = applyReply(attempts, a.nurseId, m.response);
+    }
+    if (attempts !== req.attempts) setReq({ ...req, attempts });
+  }, [sentQ.data]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Drive the request: time out, then send to the next nurse.
+  useEffect(() => {
+    if (!req) return;
+    const timed = applyTimeout(req.attempts, now);
+    if (timed.some((a, i) => a.state !== req.attempts[i]?.state)) { setReq({ ...req, attempts: timed }); return; }
+    const step = nextStep(req.ranked, req.attempts, now);
+    if (step.kind === "send" && !sendingRef.current) void sendTo(step.nurseId, req);
+  }, [req, now]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function sendTo(nurseId: string, r: ActiveRequest) {
+    sendingRef.current = true;
+    const where = `${r.ward}${r.bed ? `, ${r.bed}` : ""}`;
+    const subject = `${r.urgent ? "Urgent: " : ""}${needLabel(r.need)} · ${where}`;
+    const message = `${needLabel(r.need)} needed at ${where}. Requested by ${user?.full_name ?? "the ward"}.${r.note ? ` Note: ${r.note}` : ""} Please accept or decline.`;
+    const attempt: Attempt = { nurseId, nurseName: nameOf(nurseId), sentAt: Date.now(), state: "waiting" };
+    try {
+      if (live) {
+        const res = await sendToPhones({ data: { nurse_ids: [nurseId], category: "assistance", priority: r.urgent ? "urgent" : "normal", subject, message, requires_ack: true } });
+        const id = res.notification_ids[0];
+        if (id) attempt.messageId = id;
+        else attempt.state = "not_delivered";
+      } else {
+        addNotification({ recipients: [attempt.nurseName], category: "assistance", priority: r.urgent ? "urgent" : "normal", subject, message, requiresAck: true });
+      }
+    } catch {
+      attempt.state = "not_delivered";
+    } finally {
+      setReq((cur) => (cur ? { ...cur, attempts: [...cur.attempts, attempt] } : cur));
+      sendingRef.current = false;
+    }
+  }
+
+  const start = () => {
+    const kind = NEEDS.find((n) => n.value === need)!;
+    const result = recommendForRequest(team, { ward: activeWard, priority: urgent ? "urgent" : "routine", heavy: kind.heavy });
+    setNow(Date.now());
+    setReq({ ward: activeWard, bed: bed.trim(), need, urgent, note: note.trim(), ranked: result.recommendations.map((x) => x.nurse.id), attempts: [] });
+  };
+  const simulate = (nurseId: string, reply: "accepted" | "declined" | "timeout") => {
+    if (!req) return;
+    if (reply === "timeout") setReq({ ...req, attempts: req.attempts.map((a) => (a.nurseId === nurseId && a.state === "waiting" ? { ...a, sentAt: Date.now() - ANSWER_TIMEOUT_MS } : a)) });
+    else setReq({ ...req, attempts: applyReply(req.attempts, nurseId, reply) });
+  };
+
+  const step = req ? nextStep(req.ranked, req.attempts, now) : null;
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-5">
+      <header>
+        <h1 className="text-lg font-semibold text-[var(--lg-ink)]">Request a nurse</h1>
+        <p className="mt-1 text-sm text-[var(--lg-body)]">Say what you need. NurseCare finds the nurse with the most room and sends the details to her phone. If she can't, it asks the next one.</p>
+        {demo && <p className="mt-1 text-[11px] text-[var(--lg-faint)]">Demo: sample nurses, no real phones.</p>}
+      </header>
+
+      {!req ? (
+        <section className="space-y-4 rounded-xl border border-[var(--lg-line)] bg-[var(--lg-surface)] p-5 shadow-xs">
+          <div>
+            <span className="text-xs font-semibold text-[var(--lg-ink)]">1. Where?</span>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {wards.map((w) => (
+                <button key={w} type="button" aria-pressed={w === activeWard} onClick={() => setWard(w)} className={cn("rounded-full border px-3 py-1.5 text-sm", w === activeWard ? "border-[var(--lg-teal)] bg-[var(--lg-teal)] text-[var(--lg-on)]" : "border-[var(--lg-line)] text-[var(--lg-ink)] hover:border-[var(--lg-faint)]")}>{w}</button>
+              ))}
+            </div>
+            <input value={bed} onChange={(e) => setBed(e.target.value)} maxLength={30} placeholder="Bed or room (optional), e.g. Bed 12" className="mt-2 h-10 w-full rounded-md border border-[var(--lg-line)] px-3 text-sm" />
+          </div>
+          <div>
+            <span className="text-xs font-semibold text-[var(--lg-ink)]">2. What is needed?</span>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {NEEDS.map((n) => (
+                <button key={n.value} type="button" aria-pressed={need === n.value} onClick={() => setNeed(n.value)} className={cn("rounded-lg border p-3 text-left text-sm", need === n.value ? "border-[var(--lg-teal)] bg-[var(--lg-tealbg)] font-semibold text-[var(--lg-teal)]" : "border-[var(--lg-line)] text-[var(--lg-ink)] hover:border-[var(--lg-faint)]")}>{n.label}</button>
+              ))}
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="text-xs font-semibold text-[var(--lg-ink)]">3. How urgent?</span>
+            {[true, false].map((u) => (
+              <button key={String(u)} type="button" aria-pressed={urgent === u} onClick={() => setUrgent(u)} className={cn("rounded-full border px-3 py-1.5 text-sm", urgent === u ? (u ? "border-[var(--lg-bad)] bg-[var(--lg-bad)] text-[var(--lg-on)]" : "border-[var(--lg-teal)] bg-[var(--lg-teal)] text-[var(--lg-on)]") : "border-[var(--lg-line)] text-[var(--lg-ink)]")}>{u ? "Urgent" : "Routine"}</button>
+            ))}
+          </div>
+          <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} placeholder="Short note (optional)" className="h-10 w-full rounded-md border border-[var(--lg-line)] px-3 text-sm" />
+          <Button onClick={start} className="h-11 w-full bg-[var(--lg-teal)] text-sm font-semibold text-[var(--lg-on)] hover:bg-[var(--lg-ink2)]"><Send className="mr-2 h-4 w-4" /> Find a nurse and send</Button>
+        </section>
+      ) : (
+        <section className="space-y-4 rounded-xl border border-[var(--lg-line)] bg-[var(--lg-surface)] p-5 shadow-xs">
+          <div className="text-sm text-[var(--lg-ink)]"><strong>{req.urgent ? "Urgent: " : ""}{needLabel(req.need)}</strong> · {req.ward}{req.bed ? `, ${req.bed}` : ""}</div>
+
+          {step?.kind === "done" && (
+            <div className="flex items-center gap-2 rounded-lg bg-[var(--lg-okbg)] p-3 text-sm font-semibold text-[var(--lg-okt)]"><CheckCircle2 className="h-5 w-5" /> {nameOf(step.nurseId)} accepted and is on her way.</div>
+          )}
+          {step?.kind === "escalate" && (
+            <div className="flex items-start gap-2 rounded-lg bg-[var(--lg-badbg)] p-3 text-sm text-[var(--lg-badt)]"><AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" /> {step.reason}</div>
+          )}
+
+          <ol className="space-y-2">
+            {req.attempts.map((a) => (
+              <li key={a.nurseId} className="flex items-center justify-between gap-2 rounded-lg border border-[var(--lg-line)] p-3">
+                <div className="flex items-center gap-2 text-sm">
+                  {a.state === "waiting" && <Loader2 className="h-4 w-4 animate-spin text-[var(--lg-teal)]" />}
+                  {a.state === "accepted" && <CheckCircle2 className="h-4 w-4 text-[var(--lg-okt)]" />}
+                  {(a.state === "declined" || a.state === "not_delivered") && <XCircle className="h-4 w-4 text-[var(--lg-badt)]" />}
+                  {a.state === "no_answer" && <Clock className="h-4 w-4 text-[var(--lg-warnt)]" />}
+                  <span className="font-medium text-[var(--lg-ink)]">{a.nurseName}</span>
+                  <span className="text-[var(--lg-muted)]">
+                    {a.state === "waiting" && `got the details on her phone · waiting ${Math.ceil(Math.max(0, ANSWER_TIMEOUT_MS - (now - a.sentAt)) / 1000)}s`}
+                    {a.state === "accepted" && "accepted"}
+                    {a.state === "declined" && "declined"}
+                    {a.state === "no_answer" && "didn't answer in time"}
+                    {a.state === "not_delivered" && "could not be reached"}
+                  </span>
+                </div>
+                {demo && a.state === "waiting" && (
+                  <div className="flex shrink-0 gap-1">
+                    <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => simulate(a.nurseId, "accepted")}>She accepts</Button>
+                    <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => simulate(a.nurseId, "declined")}>Declines</Button>
+                    <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => simulate(a.nurseId, "timeout")}>No answer</Button>
+                  </div>
+                )}
+              </li>
+            ))}
+            {step?.kind === "send" && <li className="flex items-center gap-2 p-3 text-sm text-[var(--lg-muted)]"><Loader2 className="h-4 w-4 animate-spin" /> Sending to {nameOf(step.nurseId)}…</li>}
+          </ol>
+
+          {req.attempts.some((a) => a.state === "waiting") && (
+            <p className="flex items-start gap-1.5 text-[11px] text-[var(--lg-faint)]"><Smartphone className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Her phone shows "Assistance requested". She opens the app to see where, what and who asked, then taps Accept or Decline. If she doesn't answer in 2 minutes, the next nurse is asked.</p>
+          )}
+          <Button variant="outline" onClick={() => setReq(null)} className="h-9 w-full text-sm"><RotateCcw className="mr-2 h-4 w-4" /> New request</Button>
+        </section>
+      )}
+    </div>
+  );
+}

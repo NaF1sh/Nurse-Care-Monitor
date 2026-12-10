@@ -16,16 +16,20 @@ import { Route as AiDevicesRouteImport } from './routes/ai-devices'
 import { Route as AnalyticsRouteImport } from './routes/analytics'
 import { Route as CapacityRouteImport } from './routes/capacity'
 import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as FeedRouteImport } from './routes/feed'
+import { Route as HowItWorksRouteImport } from './routes/how-it-works'
 import { Route as LandingRouteImport } from './routes/landing'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as PredictionsRouteImport } from './routes/predictions'
 import { Route as ReportsRouteImport } from './routes/reports'
+import { Route as RequestRouteImport } from './routes/request'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SimulationRouteImport } from './routes/simulation'
 import { Route as StaffRouteImport } from './routes/staff'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as WardsRouteImport } from './routes/wards'
+import { Route as ApiDemoBandTickRouteImport } from './routes/api/demo-band-tick'
 import { Route as NursesIndexRouteImport } from './routes/nurses.index'
 import { Route as NursesIdRouteImport } from './routes/nurses.$id'
 
@@ -64,6 +68,16 @@ const DashboardRoute = DashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FeedRoute = FeedRouteImport.update({
+  id: '/feed',
+  path: '/feed',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HowItWorksRoute = HowItWorksRouteImport.update({
+  id: '/how-it-works',
+  path: '/how-it-works',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LandingRoute = LandingRouteImport.update({
   id: '/landing',
   path: '/landing',
@@ -82,6 +96,11 @@ const PredictionsRoute = PredictionsRouteImport.update({
 const ReportsRoute = ReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RequestRoute = RequestRouteImport.update({
+  id: '/request',
+  path: '/request',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -114,6 +133,11 @@ const WardsRoute = WardsRouteImport.update({
   path: '/wards',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiDemoBandTickRoute = ApiDemoBandTickRouteImport.update({
+  id: '/api/demo-band-tick',
+  path: '/api/demo-band-tick',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const NursesIndexRoute = NursesIndexRouteImport.update({
   id: '/nurses/',
   path: '/nurses/',
@@ -133,16 +157,20 @@ export interface FileRoutesByFullPath {
   '/analytics': typeof AnalyticsRoute
   '/capacity': typeof CapacityRoute
   '/dashboard': typeof DashboardRoute
+  '/feed': typeof FeedRoute
+  '/how-it-works': typeof HowItWorksRoute
   '/landing': typeof LandingRoute
   '/notifications': typeof NotificationsRoute
   '/predictions': typeof PredictionsRoute
   '/reports': typeof ReportsRoute
+  '/request': typeof RequestRoute
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
   '/simulation': typeof SimulationRoute
   '/staff': typeof StaffRoute
   '/support': typeof SupportRoute
   '/wards': typeof WardsRoute
+  '/api/demo-band-tick': typeof ApiDemoBandTickRoute
   '/nurses/$id': typeof NursesIdRoute
   '/nurses/': typeof NursesIndexRoute
 }
@@ -154,16 +182,20 @@ export interface FileRoutesByTo {
   '/analytics': typeof AnalyticsRoute
   '/capacity': typeof CapacityRoute
   '/dashboard': typeof DashboardRoute
+  '/feed': typeof FeedRoute
+  '/how-it-works': typeof HowItWorksRoute
   '/landing': typeof LandingRoute
   '/notifications': typeof NotificationsRoute
   '/predictions': typeof PredictionsRoute
   '/reports': typeof ReportsRoute
+  '/request': typeof RequestRoute
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
   '/simulation': typeof SimulationRoute
   '/staff': typeof StaffRoute
   '/support': typeof SupportRoute
   '/wards': typeof WardsRoute
+  '/api/demo-band-tick': typeof ApiDemoBandTickRoute
   '/nurses/$id': typeof NursesIdRoute
   '/nurses': typeof NursesIndexRoute
 }
@@ -176,16 +208,20 @@ export interface FileRoutesById {
   '/analytics': typeof AnalyticsRoute
   '/capacity': typeof CapacityRoute
   '/dashboard': typeof DashboardRoute
+  '/feed': typeof FeedRoute
+  '/how-it-works': typeof HowItWorksRoute
   '/landing': typeof LandingRoute
   '/notifications': typeof NotificationsRoute
   '/predictions': typeof PredictionsRoute
   '/reports': typeof ReportsRoute
+  '/request': typeof RequestRoute
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
   '/simulation': typeof SimulationRoute
   '/staff': typeof StaffRoute
   '/support': typeof SupportRoute
   '/wards': typeof WardsRoute
+  '/api/demo-band-tick': typeof ApiDemoBandTickRoute
   '/nurses/$id': typeof NursesIdRoute
   '/nurses/': typeof NursesIndexRoute
 }
@@ -199,16 +235,20 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/capacity'
     | '/dashboard'
+    | '/feed'
+    | '/how-it-works'
     | '/landing'
     | '/notifications'
     | '/predictions'
     | '/reports'
+    | '/request'
     | '/reset-password'
     | '/settings'
     | '/simulation'
     | '/staff'
     | '/support'
     | '/wards'
+    | '/api/demo-band-tick'
     | '/nurses/$id'
     | '/nurses/'
   fileRoutesByTo: FileRoutesByTo
@@ -220,16 +260,20 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/capacity'
     | '/dashboard'
+    | '/feed'
+    | '/how-it-works'
     | '/landing'
     | '/notifications'
     | '/predictions'
     | '/reports'
+    | '/request'
     | '/reset-password'
     | '/settings'
     | '/simulation'
     | '/staff'
     | '/support'
     | '/wards'
+    | '/api/demo-band-tick'
     | '/nurses/$id'
     | '/nurses'
   id:
@@ -241,16 +285,20 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/capacity'
     | '/dashboard'
+    | '/feed'
+    | '/how-it-works'
     | '/landing'
     | '/notifications'
     | '/predictions'
     | '/reports'
+    | '/request'
     | '/reset-password'
     | '/settings'
     | '/simulation'
     | '/staff'
     | '/support'
     | '/wards'
+    | '/api/demo-band-tick'
     | '/nurses/$id'
     | '/nurses/'
   fileRoutesById: FileRoutesById
@@ -263,16 +311,20 @@ export interface RootRouteChildren {
   AnalyticsRoute: typeof AnalyticsRoute
   CapacityRoute: typeof CapacityRoute
   DashboardRoute: typeof DashboardRoute
+  FeedRoute: typeof FeedRoute
+  HowItWorksRoute: typeof HowItWorksRoute
   LandingRoute: typeof LandingRoute
   NotificationsRoute: typeof NotificationsRoute
   PredictionsRoute: typeof PredictionsRoute
   ReportsRoute: typeof ReportsRoute
+  RequestRoute: typeof RequestRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SettingsRoute: typeof SettingsRoute
   SimulationRoute: typeof SimulationRoute
   StaffRoute: typeof StaffRoute
   SupportRoute: typeof SupportRoute
   WardsRoute: typeof WardsRoute
+  ApiDemoBandTickRoute: typeof ApiDemoBandTickRoute
   NursesIdRoute: typeof NursesIdRoute
   NursesIndexRoute: typeof NursesIndexRoute
 }
@@ -328,6 +380,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/feed': {
+      id: '/feed'
+      path: '/feed'
+      fullPath: '/feed'
+      preLoaderRoute: typeof FeedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/how-it-works': {
+      id: '/how-it-works'
+      path: '/how-it-works'
+      fullPath: '/how-it-works'
+      preLoaderRoute: typeof HowItWorksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/landing': {
       id: '/landing'
       path: '/landing'
@@ -354,6 +420,13 @@ declare module '@tanstack/react-router' {
       path: '/reports'
       fullPath: '/reports'
       preLoaderRoute: typeof ReportsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/request': {
+      id: '/request'
+      path: '/request'
+      fullPath: '/request'
+      preLoaderRoute: typeof RequestRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -398,6 +471,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WardsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/demo-band-tick': {
+      id: '/api/demo-band-tick'
+      path: '/api/demo-band-tick'
+      fullPath: '/api/demo-band-tick'
+      preLoaderRoute: typeof ApiDemoBandTickRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/nurses/': {
       id: '/nurses/'
       path: '/nurses'
@@ -423,16 +503,20 @@ const rootRouteChildren: RootRouteChildren = {
   AnalyticsRoute: AnalyticsRoute,
   CapacityRoute: CapacityRoute,
   DashboardRoute: DashboardRoute,
+  FeedRoute: FeedRoute,
+  HowItWorksRoute: HowItWorksRoute,
   LandingRoute: LandingRoute,
   NotificationsRoute: NotificationsRoute,
   PredictionsRoute: PredictionsRoute,
   ReportsRoute: ReportsRoute,
+  RequestRoute: RequestRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SettingsRoute: SettingsRoute,
   SimulationRoute: SimulationRoute,
   StaffRoute: StaffRoute,
   SupportRoute: SupportRoute,
   WardsRoute: WardsRoute,
+  ApiDemoBandTickRoute: ApiDemoBandTickRoute,
   NursesIdRoute: NursesIdRoute,
   NursesIndexRoute: NursesIndexRoute,
 }

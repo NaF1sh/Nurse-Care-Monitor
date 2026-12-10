@@ -12,6 +12,7 @@ import { createSimulator, sampleAround, SAMPLE_INTERVAL_MS, SIM_NURSES, SHOWCASE
 import { checkModelHealth, predictStress, resetSubject, type ModelSample, type PredictionDiagnostic } from "@/lib/simulation.functions";
 import type { StressLevel } from "@/lib/store";
 import { fmtTimeSec } from "@/lib/store";
+import { publishSimStress } from "@/lib/sim-bridge";
 import { PredictionBatches } from "@/lib/prediction-batches";
 import { formatPredictionTime, predictionClock, type TimingSnapshot } from "@/lib/prediction-timing";
 import { clockLabelT, clockStateT, useT, type StringKey } from "@/lib/i18n";
@@ -210,6 +211,7 @@ function SimulationView({ showcase }: { showcase: boolean }) {
         return;
       }
       setStatus((p) => ({ ...p, [code]: { kind: "ok", text: "" } }));
+      { const sn = nurses.find((x) => x.code === code); if (sn) publishSimStress(sn.name, sn.ward, value.stress_level); }
       point[code] = LEVEL_VALUE[value.stress_level];
       consecHigh.current[code] = value.stress_level === "high" ? (consecHigh.current[code] ?? 0) + 1 : 0;
       if (
