@@ -8,21 +8,42 @@ export interface ServiceAccount {
   private_key: string;
 }
 
-export function parseServiceAccount(raw: string | undefined): ServiceAccount | null {
-  if (!raw) return null;
-  try {
-    const j = JSON.parse(raw) as Partial<ServiceAccount>;
-    if (
-      typeof j.project_id === "string" &&
-      typeof j.client_email === "string" &&
-      typeof j.private_key === "string"
-    ) {
-      return { project_id: j.project_id, client_email: j.client_email, private_key: j.private_key };
-    }
-  } catch {
-    // fall through
+export type ServiceAccountProblem = "missing" | "not_json" | "missing_fields";
+
+/** Accepts the raw JSON, the JSON wrapped in quotes, or the JSON base64-encoded (survives copy-paste). */
+export function readServiceAccount(
+  raw: string | undefined,
+): { ok: true; account: ServiceAccount } | { ok: false; problem: ServiceAccountProblem } {
+  let text = (raw ?? "").trim();
+  if (!text) return { ok: false, problem: "missing" };
+  if (/^(['"]).*\1$/s.test(text) && !text.startsWith('{"')) text = text.slice(1, -1).trim();
+  if (!text.startsWith("{")) {
+    const decoded = Buffer.from(text, "base64").toString("utf8").trim();
+    if (decoded.startsWith("{")) text = decoded;
   }
-  return null;
+  let j: Partial<ServiceAccount>;
+  try {
+    j = JSON.parse(text) as Partial<ServiceAccount>;
+  } catch {
+    return { ok: false, problem: "not_json" };
+  }
+  if (
+    !j ||
+    typeof j.project_id !== "string" ||
+    typeof j.client_email !== "string" ||
+    typeof j.private_key !== "string"
+  ) {
+    return { ok: false, problem: "missing_fields" };
+  }
+  return {
+    ok: true,
+    account: { project_id: j.project_id, client_email: j.client_email, private_key: j.private_key },
+  };
+}
+
+export function parseServiceAccount(raw: string | undefined): ServiceAccount | null {
+  const r = readServiceAccount(raw);
+  return r.ok ? r.account : null;
 }
 
 const b64url = (s: string) => Buffer.from(s).toString("base64url");
