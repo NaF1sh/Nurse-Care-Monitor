@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { AlertTriangle, CheckCircle2, PlayCircle, ShieldCheck, ShieldPlus, Sparkles, UserPlus } from "lucide-react";
 import { GuidedTour, tourRing } from "@/components/guided-tour";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
@@ -66,6 +66,12 @@ export function CapacityPage() {
   const [priority, setPriority] = useState<Priority>("urgent");
   const [sending, setSending] = useState<string | null>(null);
   const [tourStep, setTourStep] = useState<number | null>(null);
+  // Ticks every second so rest countdowns update and rest ends on time.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
 
   const team: NurseState[] = useMemo(() => {
     const base: NurseState[] = demo
@@ -86,7 +92,7 @@ export function CapacityPage() {
   const activeWard = wards.includes(ward) ? ward : wards[0] ?? "ICU";
   const wardTeam = team.filter((n) => n.ward === activeWard && n.onDuty);
   const reqType = REQUEST_TYPES.find((t) => t.value === type)!;
-  const result = recommendForRequest(team, { ward: activeWard, priority, heavy: reqType.heavy });
+  const result = recommendForRequest(team, { ward: activeWard, priority, heavy: reqType.heavy }, now);
 
   const protect = (id: string) => {
     setOverrides((o) => ({ ...o, [id]: { ...o[id], protectedUntil: startRecoveryBuffer(), readyOverride: false } }));
@@ -186,7 +192,8 @@ export function CapacityPage() {
               .map((n) => ({ n, c: computeCapacity(n) }))
               .sort((a, b) => b.c.score - a.c.score)
               .map(({ n, c }) => {
-                const prot = isProtected(n);
+                const prot = isProtected(n, now);
+                const left = prot && n.protectedUntil ? Math.max(0, new Date(n.protectedUntil).getTime() - now) : 0;
                 return (
                   <li key={n.id} className="flex items-start justify-between gap-3 py-2.5">
                     <div className="min-w-0">
@@ -196,7 +203,7 @@ export function CapacityPage() {
                         <span className={cn("rounded px-1.5 py-0.5 text-[11px] font-semibold", COLOUR[c.colour].chip)}>
                           {COLOUR[c.colour].label}
                         </span>
-                        {prot && <span className="flex items-center gap-1 rounded bg-[#E7F1F6] px-1.5 py-0.5 text-[11px] font-medium text-[#2D6A8A]"><ShieldCheck className="h-3 w-3" /> Resting</span>}
+                        {prot && <span className="flex items-center gap-1 rounded bg-[#E7F1F6] px-1.5 py-0.5 text-[11px] font-medium text-[#2D6A8A]"><ShieldCheck className="h-3 w-3" /> Resting · <span className="font-mono tabular-nums">{formatLeft(left)}</span> left</span>}
                       </div>
                       <p className="mt-0.5 text-[11px] text-[#64766E]">
                         {c.reasons.length ? c.reasons.slice(0, 2).map(plainReason).join(" · ") : "Calm, light load"}
@@ -309,4 +316,10 @@ function plainExclusion(reason: string) {
   if (reason === "Recovery buffer") return "resting";
   if (reason === "No current estimate") return "no data";
   return reason.toLowerCase();
+}
+
+/** Milliseconds as m:ss, e.g. 24:05. */
+function formatLeft(ms: number) {
+  const total = Math.ceil(ms / 1000);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 }
