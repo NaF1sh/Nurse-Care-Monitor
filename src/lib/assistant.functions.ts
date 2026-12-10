@@ -76,21 +76,23 @@ export const askNurseCare = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<ChatReply> => {
     const key = process.env["GEMINI_API_KEY"];
     if (!key) return { ok: false, reason: "not_configured", text: "Ask NurseCare is not switched on yet (no Gemini key on the server)." };
-    // Google's free tier often answers 503 ("overloaded"): retry, then fall back to lighter models.
-    const models = [...new Set([process.env["GEMINI_MODEL"] || "gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash"])]
+    // Fast "lite" model first (the full Flash model can think for a long time on the free tier),
+    // then fall back to others when one is busy, missing or slow.
+    const models = [...new Set([process.env["GEMINI_MODEL"] || "gemini-flash-lite-latest", "gemini-2.5-flash-lite", "gemini-flash-latest"])]
       .map((m) => m.replace(/[^a-z0-9.\-]/gi, ""));
     const cfg = toolConfig();
     const contents: Content[] = data.messages.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.text }] }));
     const used: string[] = [];
     // One overall budget so the user never waits more than about 40 seconds.
-    const deadline = Date.now() + 40_000;
+    const deadline = Date.now() + 45_000;
+    const failures: string[] = [];
 
     for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
       const body = JSON.stringify({ systemInstruction: { parts: [{ text: SYSTEM }] }, contents, tools: TOOLS, generationConfig: { temperature: 0.3, maxOutputTokens: 600 } });
       let res: Response | null = null;
       let model = models[0]!;
       attempts: for (const m of models) {
-        for (let attempt = 0; attempt < 2; attempt++) {
+        for (let attempt = 0; attempt < 1; attempt++) {
           const left = deadline - Date.now();
           if (left < 3_000) break attempts;
           model = m;
@@ -99,23 +101,29 @@ export const askNurseCare = createServerFn({ method: "POST" })
               method: "POST",
               headers: { "Content-Type": "application/json", "x-goog-api-key": key },
               body,
-              signal: AbortSignal.timeout(Math.min(15_000, left)),
+              signal: AbortSignal.timeout(Math.min(20_000, left)),
             });
-          } catch {
+          } catch (e) {
             res = null;
+            failures.push(`${m}: ${(e as Error)?.name === "TimeoutError" ? "timeout" : "network"}`);
+            continue;
           }
+          if (!res.ok) failures.push(`${m}: ${res.status}`);
           // Busy or unavailable: wait briefly and retry, then try the next model. Anything else is final.
           if (res && res.status !== 503 && res.status !== 500 && res.status !== 404) break attempts;
           if (res?.status === 404) break;
-          await new Promise((r) => setTimeout(r, 800));
+          await new Promise((r) => setTimeout(r, 500));
         }
       }
-      if (!res) return { ok: false, reason: "model_error", text: "Gemini did not answer in time (Google's free tier is busy). Try again in a minute." };
+      if (!res) {
+        console.error(JSON.stringify({ event: "ask_nursecare_error", failures }));
+        return { ok: false, reason: "model_error", text: `Gemini did not answer in time. Try again in a minute. (Details: ${failures.join(", ") || "no attempt"})` };
+      }
       if (res.status === 429) return { ok: false, reason: "rate_limited", text: "The free Gemini limit is used up for now. Try again in a minute (or tomorrow if the daily limit is reached)." };
-      if (res.status === 503 || res.status === 500) return { ok: false, reason: "model_error", text: "Gemini is busy right now (Google's free tier is overloaded). Try again in a minute." };
+      if (res.status === 503 || res.status === 500) return { ok: false, reason: "model_error", text: `Gemini is busy right now (Google's free tier is overloaded). Try again in a minute. (Details: ${failures.join(", ")})` };
       if (!res.ok) {
         console.error(JSON.stringify({ event: "ask_nursecare_error", status: res.status, model }));
-        return { ok: false, reason: "model_error", text: `Gemini returned an error (${res.status}). If this keeps happening, check GEMINI_MODEL in Vercel.` };
+        return { ok: false, reason: "model_error", text: `Gemini returned an error (${failures.join(", ")}). If this keeps happening, check GEMINI_MODEL in Vercel.` };
       }
       const reply = (await res.json()) as { candidates?: { content?: Content }[] };
       const content = reply.candidates?.[0]?.content;
