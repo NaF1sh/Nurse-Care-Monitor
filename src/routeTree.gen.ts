@@ -16,6 +16,7 @@ import { Route as AiDevicesRouteImport } from './routes/ai-devices'
 import { Route as AnalyticsRouteImport } from './routes/analytics'
 import { Route as CapacityRouteImport } from './routes/capacity'
 import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as FeedRouteImport } from './routes/feed'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
 import { Route as LandingRouteImport } from './routes/landing'
 import { Route as NotificationsRouteImport } from './routes/notifications'
@@ -64,6 +65,11 @@ const CapacityRoute = CapacityRouteImport.update({
 const DashboardRoute = DashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FeedRoute = FeedRouteImport.update({
+  id: '/feed',
+  path: '/feed',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HowItWorksRoute = HowItWorksRouteImport.update({
@@ -145,6 +151,7 @@ export interface FileRoutesByFullPath {
   '/analytics': typeof AnalyticsRoute
   '/capacity': typeof CapacityRoute
   '/dashboard': typeof DashboardRoute
+  '/feed': typeof FeedRoute
   '/how-it-works': typeof HowItWorksRoute
   '/landing': typeof LandingRoute
   '/notifications': typeof NotificationsRoute
@@ -168,6 +175,7 @@ export interface FileRoutesByTo {
   '/analytics': typeof AnalyticsRoute
   '/capacity': typeof CapacityRoute
   '/dashboard': typeof DashboardRoute
+  '/feed': typeof FeedRoute
   '/how-it-works': typeof HowItWorksRoute
   '/landing': typeof LandingRoute
   '/notifications': typeof NotificationsRoute
@@ -192,6 +200,7 @@ export interface FileRoutesById {
   '/analytics': typeof AnalyticsRoute
   '/capacity': typeof CapacityRoute
   '/dashboard': typeof DashboardRoute
+  '/feed': typeof FeedRoute
   '/how-it-works': typeof HowItWorksRoute
   '/landing': typeof LandingRoute
   '/notifications': typeof NotificationsRoute
@@ -217,6 +226,7 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/capacity'
     | '/dashboard'
+    | '/feed'
     | '/how-it-works'
     | '/landing'
     | '/notifications'
@@ -240,6 +250,7 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/capacity'
     | '/dashboard'
+    | '/feed'
     | '/how-it-works'
     | '/landing'
     | '/notifications'
@@ -263,6 +274,7 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/capacity'
     | '/dashboard'
+    | '/feed'
     | '/how-it-works'
     | '/landing'
     | '/notifications'
@@ -287,6 +299,7 @@ export interface RootRouteChildren {
   AnalyticsRoute: typeof AnalyticsRoute
   CapacityRoute: typeof CapacityRoute
   DashboardRoute: typeof DashboardRoute
+  FeedRoute: typeof FeedRoute
   HowItWorksRoute: typeof HowItWorksRoute
   LandingRoute: typeof LandingRoute
   NotificationsRoute: typeof NotificationsRoute
@@ -352,6 +365,13 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof DashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/feed': {
+      id: '/feed'
+      path: '/feed'
+      fullPath: '/feed'
+      preLoaderRoute: typeof FeedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/how-it-works': {
@@ -463,6 +483,7 @@ const rootRouteChildren: RootRouteChildren = {
   AnalyticsRoute: AnalyticsRoute,
   CapacityRoute: CapacityRoute,
   DashboardRoute: DashboardRoute,
+  FeedRoute: FeedRoute,
   HowItWorksRoute: HowItWorksRoute,
   LandingRoute: LandingRoute,
   NotificationsRoute: NotificationsRoute,

@@ -21,6 +21,7 @@ import {
   PanelLeft,
   PanelLeftClose,
   PanelLeftOpen,
+  Radio,
   Search,
   Settings,
   Sparkles,
@@ -38,6 +39,7 @@ import { useStore, type StressLevel, WARDS } from "@/lib/store";
 import { LanguageToggle, useT, type StringKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import "./wecare-overview.css";
+import { LiveAlertToasts, SoundToggle } from "@/components/live-alerts";
 
 interface NavItem {
   to: string;
@@ -161,6 +163,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
       items: [
         { to: "/request", label: "Request a nurse", icon: HeartHandshake },
         { to: "/", label: "Ward now", icon: Activity },
+      { to: "/feed", label: "Live feed", icon: Radio },
         { to: "/notifications", label: "Messages", icon: Bell, badge: unreadNotifs > 0 ? unreadNotifs : undefined },
         { to: "/reports", label: "Reports", icon: ClipboardList },
         { to: "/nurses", label: "Nurses", icon: Users },
@@ -467,6 +470,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
               )}
             </Link>
 
+            <SoundToggle />
             <button type="button" onClick={toggleNight} aria-pressed={night} title={night ? "Switch to day theme" : "Night shift: dark, low-glare theme"} className="flex h-8 items-center gap-1.5 rounded-lg border border-[var(--lg-line)] px-2.5 text-xs font-medium text-[var(--lg-teal)] hover:bg-[var(--lg-tealbg)]">
               {night ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
               <span className="hidden sm:inline">{night ? "Day" : "Night shift"}</span>
@@ -504,6 +508,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
             children
           )}
         </main>
+        <LiveAlertToasts demo={isDemoMode} />
       </div>
     </div>
   );
