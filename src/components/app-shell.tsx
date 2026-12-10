@@ -155,6 +155,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
         { to: "/notifications", label: "Messages", icon: Bell, badge: unreadNotifs > 0 ? unreadNotifs : undefined },
         { to: "/reports", label: "Reports", icon: ClipboardList },
         { to: "/nurses", label: "Nurses", icon: Users },
+        { to: "/how-it-works", label: "How it works", icon: Sparkles },
         { to: "/settings", label: "Settings", icon: Settings },
       ],
     },

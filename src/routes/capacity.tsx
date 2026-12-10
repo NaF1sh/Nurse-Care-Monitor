@@ -232,7 +232,9 @@ export function CapacityPage() {
             </label>
           </div>
 
-          {result.escalation ? (
+          {wardTeam.length === 0 ? (
+            <p className="mt-4 text-xs italic text-[#8A9A92]">No nurses on shift in this ward yet.</p>
+          ) : result.escalation ? (
             <div className="mt-4 flex items-start gap-2 rounded-md border border-[#C24152]/40 bg-[#FDE8EA]/60 p-3 text-xs text-[#A3283A]">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> {result.escalation}
             </div>
