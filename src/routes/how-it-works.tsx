@@ -28,9 +28,9 @@ export const Route = createFileRoute("/how-it-works")({
 
 type Status = "live" | "demo" | "next";
 const STATUS: Record<Status, { label: string; cls: string }> = {
-  live: { label: "Working now", cls: "bg-[#E6F4EC] text-[#1F7A50]" },
-  demo: { label: "Working with demo data", cls: "bg-[#E7F1F6] text-[#2D6A8A]" },
-  next: { label: "Coming next", cls: "bg-[#FDF2DE] text-[#9A6410]" },
+  live: { label: "Working now", cls: "bg-[var(--lg-okbg)] text-[var(--lg-okt)]" },
+  demo: { label: "Working with demo data", cls: "bg-[var(--lg-infobg)] text-[var(--lg-infot)]" },
+  next: { label: "Coming next", cls: "bg-[var(--lg-warnbg)] text-[var(--lg-warnt)]" },
 };
 
 interface Step {
@@ -78,9 +78,9 @@ const STEPS: Step[] = [
       <>
         <p>Stress alone is not enough: a calm nurse with 12 patients still cannot take more. So we combine stress with workload: patients (very sick ones count double), pending tasks, hours on shift and missed breaks.</p>
         <div className="mt-2 flex flex-wrap gap-2 text-xs">
-          <span className="rounded bg-[#E6F4EC] px-2 py-1 font-semibold text-[#1F7A50]">Can help</span>
-          <span className="rounded bg-[#FDF2DE] px-2 py-1 font-semibold text-[#9A6410]">Busy</span>
-          <span className="rounded bg-[#FDE8EA] px-2 py-1 font-semibold text-[#A3283A]">Overloaded</span>
+          <span className="rounded bg-[var(--lg-okbg)] px-2 py-1 font-semibold text-[var(--lg-okt)]">Can help</span>
+          <span className="rounded bg-[var(--lg-warnbg)] px-2 py-1 font-semibold text-[var(--lg-warnt)]">Busy</span>
+          <span className="rounded bg-[var(--lg-badbg)] px-2 py-1 font-semibold text-[var(--lg-badt)]">Overloaded</span>
         </div>
         <p>Managers see only this colour and a short reason like "10 patients, 2 missed breaks". They never see heart rate or stress numbers.</p>
       </>
@@ -175,18 +175,18 @@ function HowItWorks() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <header>
-        <h1 className="text-lg font-semibold text-[#08242d]">How NurseCare Monitor works</h1>
-        <p className="mt-1 text-sm text-[#4A5D54]">
+        <h1 className="text-lg font-semibold text-[var(--lg-ink)]">How NurseCare Monitor works</h1>
+        <p className="mt-1 text-sm text-[var(--lg-body)]">
           NurseCare detects nurse stress from a wristband, then uses it to share work fairly and get support to nurses before they break down.
         </p>
-        <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] text-[#64766E]">
+        <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--lg-muted)]">
           {(["band", "ai", "colour", "help", "phone"] as const).map((id, i) => {
             const s = STEPS.find((x) => x.id === id)!;
             const Icon = s.icon;
             return (
-              <a key={id} href={`#${id}`} className="flex items-center gap-1.5 hover:text-[#005859]">
-                {i > 0 && <ArrowRight className="h-3 w-3 text-[#B5C0BB]" />}
-                <span className="flex items-center gap-1 rounded-full border border-[#E1E6E1] bg-white px-2 py-1"><Icon className="h-3.5 w-3.5 text-[#005859]" /> {["Band", "AI", "Colour", "Who can help", "Phone"][i]}</span>
+              <a key={id} href={`#${id}`} className="flex items-center gap-1.5 hover:text-[var(--lg-teal)]">
+                {i > 0 && <ArrowRight className="h-3 w-3 text-[var(--lg-faint)]" />}
+                <span className="flex items-center gap-1 rounded-full border border-[var(--lg-line)] bg-[var(--lg-surface)] px-2 py-1"><Icon className="h-3.5 w-3.5 text-[var(--lg-teal)]" /> {["Band", "AI", "Colour", "Who can help", "Phone"][i]}</span>
               </a>
             );
           })}
@@ -197,17 +197,17 @@ function HowItWorks() {
         {STEPS.map((s, i) => {
           const Icon = s.icon;
           return (
-            <li key={s.id} id={s.id} className="scroll-mt-20 rounded-lg border border-[#E1E6E1] bg-white p-4 shadow-xs">
+            <li key={s.id} id={s.id} className="scroll-mt-20 rounded-lg border border-[var(--lg-line)] bg-[var(--lg-surface)] p-4 shadow-xs">
               <div className="flex items-start gap-3">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#edf5f4] text-[#005859]"><Icon className="h-4.5 w-4.5" /></span>
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--lg-tealbg)] text-[var(--lg-teal)]"><Icon className="h-4.5 w-4.5" /></span>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-sm font-semibold text-[#08242d]">{i + 1}. {s.title}</h2>
+                    <h2 className="text-sm font-semibold text-[var(--lg-ink)]">{i + 1}. {s.title}</h2>
                     <span className={cn("rounded px-1.5 py-0.5 text-[10px] font-semibold", STATUS[s.status].cls)}>{STATUS[s.status].label}</span>
                   </div>
-                  <div className="mt-2 space-y-2 text-xs leading-relaxed text-[#4A5D54]">{s.body}</div>
+                  <div className="mt-2 space-y-2 text-xs leading-relaxed text-[var(--lg-body)]">{s.body}</div>
                   {s.tryIt && (
-                    <Link to={s.tryIt.to} className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-[#005859] hover:underline">
+                    <Link to={s.tryIt.to} className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-[var(--lg-teal)] hover:underline">
                       {s.tryIt.label} <ArrowRight className="h-3.5 w-3.5" />
                     </Link>
                   )}
@@ -218,9 +218,9 @@ function HowItWorks() {
         })}
       </ol>
 
-      <section className="rounded-lg border border-[#005859]/30 bg-[#F1F8F7] p-4">
-        <h2 className="flex items-center gap-1.5 text-sm font-semibold text-[#08242d]"><Lock className="h-4 w-4 text-[#005859]" /> Privacy rules we never break</h2>
-        <ul className="mt-2 ml-4 list-disc space-y-1 text-xs text-[#4A5D54]">
+      <section className="rounded-lg border border-[var(--lg-teal)]/30 bg-[var(--lg-tealbg)] p-4">
+        <h2 className="flex items-center gap-1.5 text-sm font-semibold text-[var(--lg-ink)]"><Lock className="h-4 w-4 text-[var(--lg-teal)]" /> Privacy rules we never break</h2>
+        <ul className="mt-2 ml-4 list-disc space-y-1 text-xs text-[var(--lg-body)]">
           <li>Managers see a colour and short reasons, never heart rate or stress numbers.</li>
           <li>Stress and health data are never used for performance reviews or discipline.</li>
           <li>Nurses opt in, and can see and delete their own data.</li>
@@ -229,9 +229,9 @@ function HowItWorks() {
         </ul>
       </section>
 
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E1E6E1] bg-white p-4">
-        <div className="flex items-center gap-2 text-sm text-[#08242d]"><BellRing className="h-4 w-4 text-[#FE7452]" /> Ready to try it? Open Ward now and press <strong>Show me how it works</strong>.</div>
-        <Link to="/" className="inline-flex h-8 items-center rounded-md bg-[#005859] px-3 text-xs font-medium text-white hover:bg-[#1b3d36]">Open Ward now <ArrowRight className="ml-1 h-3.5 w-3.5" /></Link>
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--lg-line)] bg-[var(--lg-surface)] p-4">
+        <div className="flex items-center gap-2 text-sm text-[var(--lg-ink)]"><BellRing className="h-4 w-4 text-[var(--lg-coral)]" /> Ready to try it? Open Ward now and press <strong>Show me how it works</strong>.</div>
+        <Link to="/" className="inline-flex h-8 items-center rounded-md bg-[var(--lg-teal)] px-3 text-xs font-medium text-[var(--lg-on)] hover:bg-[var(--lg-ink2)]">Open Ward now <ArrowRight className="ml-1 h-3.5 w-3.5" /></Link>
       </section>
     </div>
   );

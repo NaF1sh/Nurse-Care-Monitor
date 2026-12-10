@@ -33,7 +33,7 @@ export const TOUR_STEPS = [
 ] as const;
 
 export function tourRing(step: number | null, id: string) {
-  return step !== null && TOUR_STEPS[step]?.target === id ? "ring-2 ring-[#FE7452] ring-offset-2 rounded-lg transition-shadow" : "";
+  return step !== null && TOUR_STEPS[step]?.target === id ? "ring-2 ring-[var(--lg-coral)] ring-offset-2 rounded-lg transition-shadow" : "";
 }
 
 export function GuidedTour({ step, onStep, onSelectWard }: { step: number; onStep: (s: number | null) => void; onSelectWard: (w: string) => void }) {
@@ -52,22 +52,22 @@ export function GuidedTour({ step, onStep, onSelectWard }: { step: number; onSte
   }, [onStep]);
 
   return (
-    <div role="dialog" aria-label="How NurseCare Monitor works" className="fixed bottom-4 right-4 z-50 w-[min(360px,calc(100vw-2rem))] rounded-xl border border-[#E1E6E1] bg-white p-4 shadow-lg">
+    <div role="dialog" aria-label="How NurseCare Monitor works" className="fixed bottom-4 right-4 z-50 w-[min(360px,calc(100vw-2rem))] rounded-xl border border-[var(--lg-line)] bg-[var(--lg-surface)] p-4 shadow-lg">
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="grid h-8 w-8 place-items-center rounded-full bg-[#FFF0EB] text-[#FE7452]"><Watch className="h-4 w-4" /></span>
-          <h2 className="text-sm font-semibold text-[#08242d]">{s.title}</h2>
+          <span className="grid h-8 w-8 place-items-center rounded-full bg-[var(--lg-badbg)] text-[var(--lg-coral)]"><Watch className="h-4 w-4" /></span>
+          <h2 className="text-sm font-semibold text-[var(--lg-ink)]">{s.title}</h2>
         </div>
-        <button type="button" aria-label="Close" onClick={() => onStep(null)} className="text-[#8A9A92] hover:text-[#08242d]"><X className="h-4 w-4" /></button>
+        <button type="button" aria-label="Close" onClick={() => onStep(null)} className="text-[var(--lg-faint)] hover:text-[var(--lg-ink)]"><X className="h-4 w-4" /></button>
       </div>
-      <p className="mt-2 text-xs leading-relaxed text-[#4A5D54]">{s.text}</p>
+      <p className="mt-2 text-xs leading-relaxed text-[var(--lg-body)]">{s.text}</p>
       <div className="mt-3 flex items-center justify-between">
         <div className="flex gap-1" aria-hidden>
-          {TOUR_STEPS.map((_, i) => <span key={i} className={cn("h-1.5 w-4 rounded-full", i === step ? "bg-[#005859]" : "bg-[#E1E6E1]")} />)}
+          {TOUR_STEPS.map((_, i) => <span key={i} className={cn("h-1.5 w-4 rounded-full", i === step ? "bg-[var(--lg-teal)]" : "bg-[var(--lg-line)]")} />)}
         </div>
         <div className="flex gap-2">
           {step > 0 && <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => onStep(step - 1)}><ArrowLeft className="mr-1 h-3.5 w-3.5" /> Back</Button>}
-          <Button size="sm" className="h-7 bg-[#005859] text-[11px] text-white hover:bg-[#1b3d36]" onClick={() => onStep(last ? null : step + 1)}>
+          <Button size="sm" className="h-7 bg-[var(--lg-teal)] text-[11px] text-[var(--lg-on)] hover:bg-[var(--lg-ink2)]" onClick={() => onStep(last ? null : step + 1)}>
             {last ? "Try it" : "Next"} {!last && <ArrowRight className="ml-1 h-3.5 w-3.5" />}
           </Button>
         </div>

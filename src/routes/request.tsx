@@ -142,60 +142,60 @@ function RequestPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <header>
-        <h1 className="text-lg font-semibold text-[#08242d]">Request a nurse</h1>
-        <p className="mt-1 text-sm text-[#4A5D54]">Say what you need. NurseCare finds the nurse with the most room and sends the details to her phone. If she can't, it asks the next one.</p>
-        {demo && <p className="mt-1 text-[11px] text-[#8A9A92]">Demo: sample nurses, no real phones.</p>}
+        <h1 className="text-lg font-semibold text-[var(--lg-ink)]">Request a nurse</h1>
+        <p className="mt-1 text-sm text-[var(--lg-body)]">Say what you need. NurseCare finds the nurse with the most room and sends the details to her phone. If she can't, it asks the next one.</p>
+        {demo && <p className="mt-1 text-[11px] text-[var(--lg-faint)]">Demo: sample nurses, no real phones.</p>}
       </header>
 
       {!req ? (
-        <section className="space-y-4 rounded-xl border border-[#E1E6E1] bg-white p-5 shadow-xs">
+        <section className="space-y-4 rounded-xl border border-[var(--lg-line)] bg-[var(--lg-surface)] p-5 shadow-xs">
           <div>
-            <span className="text-xs font-semibold text-[#08242d]">1. Where?</span>
+            <span className="text-xs font-semibold text-[var(--lg-ink)]">1. Where?</span>
             <div className="mt-2 flex flex-wrap gap-2">
               {wards.map((w) => (
-                <button key={w} type="button" aria-pressed={w === activeWard} onClick={() => setWard(w)} className={cn("rounded-full border px-3 py-1.5 text-sm", w === activeWard ? "border-[#005859] bg-[#005859] text-white" : "border-[#E1E6E1] text-[#08242d] hover:border-[#9FB7B2]")}>{w}</button>
+                <button key={w} type="button" aria-pressed={w === activeWard} onClick={() => setWard(w)} className={cn("rounded-full border px-3 py-1.5 text-sm", w === activeWard ? "border-[var(--lg-teal)] bg-[var(--lg-teal)] text-[var(--lg-on)]" : "border-[var(--lg-line)] text-[var(--lg-ink)] hover:border-[var(--lg-faint)]")}>{w}</button>
               ))}
             </div>
-            <input value={bed} onChange={(e) => setBed(e.target.value)} maxLength={30} placeholder="Bed or room (optional), e.g. Bed 12" className="mt-2 h-10 w-full rounded-md border border-[#E1E6E1] px-3 text-sm" />
+            <input value={bed} onChange={(e) => setBed(e.target.value)} maxLength={30} placeholder="Bed or room (optional), e.g. Bed 12" className="mt-2 h-10 w-full rounded-md border border-[var(--lg-line)] px-3 text-sm" />
           </div>
           <div>
-            <span className="text-xs font-semibold text-[#08242d]">2. What is needed?</span>
+            <span className="text-xs font-semibold text-[var(--lg-ink)]">2. What is needed?</span>
             <div className="mt-2 grid grid-cols-2 gap-2">
               {NEEDS.map((n) => (
-                <button key={n.value} type="button" aria-pressed={need === n.value} onClick={() => setNeed(n.value)} className={cn("rounded-lg border p-3 text-left text-sm", need === n.value ? "border-[#005859] bg-[#F1F8F7] font-semibold text-[#005859]" : "border-[#E1E6E1] text-[#08242d] hover:border-[#9FB7B2]")}>{n.label}</button>
+                <button key={n.value} type="button" aria-pressed={need === n.value} onClick={() => setNeed(n.value)} className={cn("rounded-lg border p-3 text-left text-sm", need === n.value ? "border-[var(--lg-teal)] bg-[var(--lg-tealbg)] font-semibold text-[var(--lg-teal)]" : "border-[var(--lg-line)] text-[var(--lg-ink)] hover:border-[var(--lg-faint)]")}>{n.label}</button>
               ))}
             </div>
           </div>
           <div className="flex items-center gap-3">
-            <span className="text-xs font-semibold text-[#08242d]">3. How urgent?</span>
+            <span className="text-xs font-semibold text-[var(--lg-ink)]">3. How urgent?</span>
             {[true, false].map((u) => (
-              <button key={String(u)} type="button" aria-pressed={urgent === u} onClick={() => setUrgent(u)} className={cn("rounded-full border px-3 py-1.5 text-sm", urgent === u ? (u ? "border-[#C24152] bg-[#C24152] text-white" : "border-[#005859] bg-[#005859] text-white") : "border-[#E1E6E1] text-[#08242d]")}>{u ? "Urgent" : "Routine"}</button>
+              <button key={String(u)} type="button" aria-pressed={urgent === u} onClick={() => setUrgent(u)} className={cn("rounded-full border px-3 py-1.5 text-sm", urgent === u ? (u ? "border-[var(--lg-bad)] bg-[var(--lg-bad)] text-[var(--lg-on)]" : "border-[var(--lg-teal)] bg-[var(--lg-teal)] text-[var(--lg-on)]") : "border-[var(--lg-line)] text-[var(--lg-ink)]")}>{u ? "Urgent" : "Routine"}</button>
             ))}
           </div>
-          <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} placeholder="Short note (optional)" className="h-10 w-full rounded-md border border-[#E1E6E1] px-3 text-sm" />
-          <Button onClick={start} className="h-11 w-full bg-[#005859] text-sm font-semibold text-white hover:bg-[#1b3d36]"><Send className="mr-2 h-4 w-4" /> Find a nurse and send</Button>
+          <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} placeholder="Short note (optional)" className="h-10 w-full rounded-md border border-[var(--lg-line)] px-3 text-sm" />
+          <Button onClick={start} className="h-11 w-full bg-[var(--lg-teal)] text-sm font-semibold text-[var(--lg-on)] hover:bg-[var(--lg-ink2)]"><Send className="mr-2 h-4 w-4" /> Find a nurse and send</Button>
         </section>
       ) : (
-        <section className="space-y-4 rounded-xl border border-[#E1E6E1] bg-white p-5 shadow-xs">
-          <div className="text-sm text-[#08242d]"><strong>{req.urgent ? "Urgent: " : ""}{needLabel(req.need)}</strong> · {req.ward}{req.bed ? `, ${req.bed}` : ""}</div>
+        <section className="space-y-4 rounded-xl border border-[var(--lg-line)] bg-[var(--lg-surface)] p-5 shadow-xs">
+          <div className="text-sm text-[var(--lg-ink)]"><strong>{req.urgent ? "Urgent: " : ""}{needLabel(req.need)}</strong> · {req.ward}{req.bed ? `, ${req.bed}` : ""}</div>
 
           {step?.kind === "done" && (
-            <div className="flex items-center gap-2 rounded-lg bg-[#E6F4EC] p-3 text-sm font-semibold text-[#1F7A50]"><CheckCircle2 className="h-5 w-5" /> {nameOf(step.nurseId)} accepted and is on her way.</div>
+            <div className="flex items-center gap-2 rounded-lg bg-[var(--lg-okbg)] p-3 text-sm font-semibold text-[var(--lg-okt)]"><CheckCircle2 className="h-5 w-5" /> {nameOf(step.nurseId)} accepted and is on her way.</div>
           )}
           {step?.kind === "escalate" && (
-            <div className="flex items-start gap-2 rounded-lg bg-[#FDE8EA] p-3 text-sm text-[#A3283A]"><AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" /> {step.reason}</div>
+            <div className="flex items-start gap-2 rounded-lg bg-[var(--lg-badbg)] p-3 text-sm text-[var(--lg-badt)]"><AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" /> {step.reason}</div>
           )}
 
           <ol className="space-y-2">
             {req.attempts.map((a) => (
-              <li key={a.nurseId} className="flex items-center justify-between gap-2 rounded-lg border border-[#E1E6E1] p-3">
+              <li key={a.nurseId} className="flex items-center justify-between gap-2 rounded-lg border border-[var(--lg-line)] p-3">
                 <div className="flex items-center gap-2 text-sm">
-                  {a.state === "waiting" && <Loader2 className="h-4 w-4 animate-spin text-[#005859]" />}
-                  {a.state === "accepted" && <CheckCircle2 className="h-4 w-4 text-[#1F7A50]" />}
-                  {(a.state === "declined" || a.state === "not_delivered") && <XCircle className="h-4 w-4 text-[#A3283A]" />}
-                  {a.state === "no_answer" && <Clock className="h-4 w-4 text-[#9A6410]" />}
-                  <span className="font-medium text-[#08242d]">{a.nurseName}</span>
-                  <span className="text-[#64766E]">
+                  {a.state === "waiting" && <Loader2 className="h-4 w-4 animate-spin text-[var(--lg-teal)]" />}
+                  {a.state === "accepted" && <CheckCircle2 className="h-4 w-4 text-[var(--lg-okt)]" />}
+                  {(a.state === "declined" || a.state === "not_delivered") && <XCircle className="h-4 w-4 text-[var(--lg-badt)]" />}
+                  {a.state === "no_answer" && <Clock className="h-4 w-4 text-[var(--lg-warnt)]" />}
+                  <span className="font-medium text-[var(--lg-ink)]">{a.nurseName}</span>
+                  <span className="text-[var(--lg-muted)]">
                     {a.state === "waiting" && `got the details on her phone · waiting ${Math.ceil(Math.max(0, ANSWER_TIMEOUT_MS - (now - a.sentAt)) / 1000)}s`}
                     {a.state === "accepted" && "accepted"}
                     {a.state === "declined" && "declined"}
@@ -212,11 +212,11 @@ function RequestPage() {
                 )}
               </li>
             ))}
-            {step?.kind === "send" && <li className="flex items-center gap-2 p-3 text-sm text-[#64766E]"><Loader2 className="h-4 w-4 animate-spin" /> Sending to {nameOf(step.nurseId)}…</li>}
+            {step?.kind === "send" && <li className="flex items-center gap-2 p-3 text-sm text-[var(--lg-muted)]"><Loader2 className="h-4 w-4 animate-spin" /> Sending to {nameOf(step.nurseId)}…</li>}
           </ol>
 
           {req.attempts.some((a) => a.state === "waiting") && (
-            <p className="flex items-start gap-1.5 text-[11px] text-[#8A9A92]"><Smartphone className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Her phone shows "Assistance requested". She opens the app to see where, what and who asked, then taps Accept or Decline. If she doesn't answer in 2 minutes, the next nurse is asked.</p>
+            <p className="flex items-start gap-1.5 text-[11px] text-[var(--lg-faint)]"><Smartphone className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Her phone shows "Assistance requested". She opens the app to see where, what and who asked, then taps Accept or Decline. If she doesn't answer in 2 minutes, the next nurse is asked.</p>
           )}
           <Button variant="outline" onClick={() => setReq(null)} className="h-9 w-full text-sm"><RotateCcw className="mr-2 h-4 w-4" /> New request</Button>
         </section>

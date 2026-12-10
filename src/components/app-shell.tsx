@@ -16,6 +16,7 @@ import {
   LogOut,
   Maximize2,
   Menu,
+  Moon,
   Minimize2,
   PanelLeft,
   PanelLeftClose,
@@ -23,6 +24,7 @@ import {
   Search,
   Settings,
   Sparkles,
+  Sun,
   UserCheck,
   Users,
   X,
@@ -79,6 +81,10 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
   // Read after mount so the server and first client render match.
   const [advancedOpen, setAdvancedOpen] = useState(false);
   useEffect(() => { if (localStorage.getItem("wecare-advanced-open") === "true") setAdvancedOpen(true); }, []);
+  // Night shift: a dark, low-glare theme, remembered on this device.
+  const [night, setNight] = useState(false);
+  useEffect(() => { if (localStorage.getItem("nursecare-night") === "true") setNight(true); }, []);
+  const toggleNight = () => setNight((v) => { localStorage.setItem("nursecare-night", String(!v)); return !v; });
   const toggleAdvanced = () => setAdvancedOpen((v) => { localStorage.setItem("wecare-advanced-open", String(!v)); return !v; });
   const sidebarRef = useRef<HTMLElement>(null);
 
@@ -183,11 +189,11 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
   const inAdvanced = sections[1]!.items.some((i) => currentPath === i.to || currentPath.startsWith(i.to + "/"));
 
   return (
-    <div className="wc-shell flex min-h-screen bg-[#F4F8F8] text-[#08242d] font-sans antialiased selection:bg-[#ccece7] selection:text-[#08242d]">
+    <div className={cn("wc-shell flex min-h-screen bg-[var(--lg-page)] text-[var(--lg-ink)] font-sans antialiased selection:bg-[var(--lg-tealbg2)] selection:text-[var(--lg-ink)]", night && "night")}>
       {/* Mobile Backdrop */}
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-40 bg-[#08242d]/40 backdrop-blur-xs md:hidden"
+          className="fixed inset-0 z-40 bg-[var(--lg-ink)]/40 backdrop-blur-xs md:hidden"
           onClick={() => setMobileOpen(false)}
         />
       )}
@@ -196,7 +202,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
       <aside
         ref={sidebarRef}
         className={cn(
-          "wc-shell-nav fixed inset-y-0 left-0 z-50 flex flex-col bg-[#FFFFFF] border-r border-[#E1E6E1] text-[#08242d] md:relative md:translate-x-0 md:shrink-0 group",
+          "wc-shell-nav fixed inset-y-0 left-0 z-50 flex flex-col bg-[var(--lg-surface)] border-r border-[var(--lg-line)] text-[var(--lg-ink)] md:relative md:translate-x-0 md:shrink-0 group",
           isResizing ? "" : "transition-[width] duration-200 ease-out",
           mobileOpen ? "translate-x-0 w-[230px]" : "-translate-x-full md:translate-x-0",
           isCollapsed ? "md:w-[64px]" : ""
@@ -212,7 +218,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
           {/* Brand Header */}
           <div
             className={cn(
-              "flex items-center pt-5 pb-4 border-b border-[#F0F3F0]",
+              "flex items-center pt-5 pb-4 border-b border-[var(--lg-line2)]",
               isCollapsed ? "justify-center px-2" : "justify-between px-3.5"
             )}
           >
@@ -225,14 +231,14 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
                 <button
                   onClick={toggleWideMode}
                   title={sidebarWidth >= 260 ? "Reset sidebar width" : "Widen sidebar"}
-                  className="rounded-md p-1 text-[#64766E] hover:bg-[#edf5f4] hover:text-[#08242d] transition-colors"
+                  className="rounded-md p-1 text-[var(--lg-muted)] hover:bg-[var(--lg-tealbg)] hover:text-[var(--lg-ink)] transition-colors"
                 >
                   {sidebarWidth >= 260 ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
                 </button>
                 <button
                   onClick={toggleCollapse}
                   title="Collapse sidebar"
-                  className="rounded-md p-1 text-[#64766E] hover:bg-[#edf5f4] hover:text-[#08242d] transition-colors"
+                  className="rounded-md p-1 text-[var(--lg-muted)] hover:bg-[var(--lg-tealbg)] hover:text-[var(--lg-ink)] transition-colors"
                 >
                   <PanelLeftClose className="h-3.5 w-3.5" />
                 </button>
@@ -243,7 +249,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
             <button
               aria-label="Close navigation"
               onClick={() => setMobileOpen(false)}
-              className="rounded-md p-1 text-[#64766E] hover:bg-[#edf5f4] hover:text-[#08242d] md:hidden"
+              className="rounded-md p-1 text-[var(--lg-muted)] hover:bg-[var(--lg-tealbg)] hover:text-[var(--lg-ink)] md:hidden"
             >
               <X className="h-4 w-4" />
             </button>
@@ -255,7 +261,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
               <button
                 onClick={toggleCollapse}
                 title="Expand sidebar"
-                className="grid h-7 w-7 place-items-center rounded-md bg-[#edf5f4] text-[#005859] hover:bg-[#e4f2f0] transition-colors"
+                className="grid h-7 w-7 place-items-center rounded-md bg-[var(--lg-tealbg)] text-[var(--lg-teal)] hover:bg-[var(--lg-tealbg)] transition-colors"
               >
                 <PanelLeftOpen className="h-3.5 w-3.5" />
               </button>
@@ -268,17 +274,17 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
               <div key={sec.title}>
                 {!isCollapsed ? (
                   sec.collapsible ? (
-                    <button type="button" onClick={toggleAdvanced} aria-expanded={advancedOpen || inAdvanced} className="flex w-full items-center justify-between px-2.5 pb-1 text-[10px] font-bold tracking-wider text-[#8A9A92] uppercase hover:text-[#005859]">
+                    <button type="button" onClick={toggleAdvanced} aria-expanded={advancedOpen || inAdvanced} className="flex w-full items-center justify-between px-2.5 pb-1 text-[10px] font-bold tracking-wider text-[var(--lg-faint)] uppercase hover:text-[var(--lg-teal)]">
                       <span>{sec.title}</span>
                       <ChevronRight className={cn("h-3 w-3 transition-transform", (advancedOpen || inAdvanced) && "rotate-90")} />
                     </button>
                   ) : (
-                  <div className="px-2.5 pb-1 text-[10px] font-bold tracking-wider text-[#8A9A92] uppercase truncate">
+                  <div className="px-2.5 pb-1 text-[10px] font-bold tracking-wider text-[var(--lg-faint)] uppercase truncate">
                     {sec.title}
                   </div>
                   )
                 ) : (
-                  <div className="my-1.5 mx-auto w-4 border-t border-[#E1E6E1]" />
+                  <div className="my-1.5 mx-auto w-4 border-t border-[var(--lg-line)]" />
                 )}
                 {(!sec.collapsible || advancedOpen || inAdvanced || isCollapsed) && <nav className="space-y-0.5">
                   {sec.items.map((item) => {
@@ -300,15 +306,15 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
                             ? "justify-center p-2"
                             : "justify-between px-2.5 py-1.5",
                           isActive
-                            ? "bg-[#edf5f4] text-[#005859] font-semibold"
-                            : "text-[#4A5D54] hover:bg-[#F5F7F5] hover:text-[#08242d]"
+                            ? "bg-[var(--lg-tealbg)] text-[var(--lg-teal)] font-semibold"
+                            : "text-[var(--lg-body)] hover:bg-[var(--lg-surface2)] hover:text-[var(--lg-ink)]"
                         )}
                       >
                         <div className={cn("flex items-center gap-2.5 min-w-0", isCollapsed ? "justify-center" : "")}>
                           <Icon
                             className={cn(
                               "h-4 w-4 shrink-0 transition-colors",
-                              isActive ? "text-[#005859]" : "text-[#75887E] group-hover:text-[#005859]"
+                              isActive ? "text-[var(--lg-teal)]" : "text-[var(--lg-faint)] group-hover:text-[var(--lg-teal)]"
                             )}
                           />
                           {!isCollapsed && <span className="truncate">{item.label}</span>}
@@ -318,17 +324,17 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
                             className={cn(
                               "ml-1.5 rounded-full px-1.5 py-0.2 text-[9px] font-bold tabular-nums",
                               item.highlight
-                                ? "bg-[#C24152] text-white"
+                                ? "bg-[var(--lg-bad)] text-[var(--lg-on)]"
                                 : isActive
-                                ? "bg-[#ccece7] text-[#005859]"
-                                : "bg-[#edf5f4] text-[#64766E]"
+                                ? "bg-[var(--lg-tealbg2)] text-[var(--lg-teal)]"
+                                : "bg-[var(--lg-tealbg)] text-[var(--lg-muted)]"
                             )}
                           >
                             {item.badge}
                           </span>
                         )}
                         {isCollapsed && item.highlight && (
-                          <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-[#C24152] ring-2 ring-white" />
+                          <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-[var(--lg-bad)] ring-2 ring-white" />
                         )}
                       </Link>
                     );
@@ -340,32 +346,32 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
 
           {/* Quiet Human-in-the-Loop Philosophy footer indicator */}
           {!isCollapsed ? (
-            <div className="mx-3 my-2 flex items-center gap-2 rounded-lg bg-[#F4F8F8] px-2.5 py-1.5 text-xs border border-[#E1E6E1]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#005859] shrink-0" />
+            <div className="mx-3 my-2 flex items-center gap-2 rounded-lg bg-[var(--lg-page)] px-2.5 py-1.5 text-xs border border-[var(--lg-line)]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[var(--lg-teal)] shrink-0" />
               <div className="leading-tight min-w-0">
-                <span className="block text-[11px] font-semibold text-[#08242d] truncate">Human-led care</span>
-                <span className="block text-[10px] text-[#64766E] truncate">AI estimates, human judgment</span>
+                <span className="block text-[11px] font-semibold text-[var(--lg-ink)] truncate">Human-led care</span>
+                <span className="block text-[10px] text-[var(--lg-muted)] truncate">AI estimates, human judgment</span>
               </div>
             </div>
           ) : (
             <div className="my-2 flex justify-center" title="Human-led care: AI estimates, human judgment">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#005859]" />
+              <span className="h-1.5 w-1.5 rounded-full bg-[var(--lg-teal)]" />
             </div>
           )}
 
           {/* Supervisor Profile Card */}
-          <div className="border-t border-[#E1E6E1] p-2.5 bg-[#FFFFFF]">
+          <div className="border-t border-[var(--lg-line)] p-2.5 bg-[var(--lg-surface)]">
             <div className={cn("flex items-center", isCollapsed ? "justify-center flex-col gap-1.5" : "justify-between gap-2")}>
               <div className="flex items-center gap-2 min-w-0">
-                <div className="grid h-7 w-7 place-items-center rounded-full bg-[#e4f2f0] text-[11px] font-bold text-[#005859] shrink-0">
+                <div className="grid h-7 w-7 place-items-center rounded-full bg-[var(--lg-tealbg)] text-[11px] font-bold text-[var(--lg-teal)] shrink-0">
                   {user?.full_name ? user.full_name[0].toUpperCase() : "S"}
                 </div>
                 {!isCollapsed && (
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-semibold text-[#08242d]">
+                    <p className="truncate text-xs font-semibold text-[var(--lg-ink)]">
                       {user?.full_name || "Dr. Anika Rahman"}
                     </p>
-                    <span className="text-[10px] text-[#64766E] block truncate">
+                    <span className="text-[10px] text-[var(--lg-muted)] block truncate">
                       Clinical Supervisor
                     </span>
                   </div>
@@ -377,7 +383,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
                   navigate({ to: "/landing" });
                 }}
                 title="Sign out"
-                className="rounded-md p-1 text-[#64766E] transition-colors hover:bg-[#edf5f4] hover:text-[#C24152]"
+                className="rounded-md p-1 text-[var(--lg-muted)] transition-colors hover:bg-[var(--lg-tealbg)] hover:text-[var(--lg-bad)]"
               >
                 <LogOut className="h-3.5 w-3.5" />
               </button>
@@ -390,7 +396,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
           <div
             onMouseDown={() => setIsResizing(true)}
             title="Drag to resize sidebar width"
-            className="hidden md:block absolute top-0 right-0 w-1 h-full cursor-col-resize hover:bg-[#005859]/40 transition-colors"
+            className="hidden md:block absolute top-0 right-0 w-1 h-full cursor-col-resize hover:bg-[var(--lg-teal)]/40 transition-colors"
           />
         )}
       </aside>
@@ -398,13 +404,13 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
       {/* Main Workspace Area */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Minimal, unified top navigation */}
-        <header className="wc-shell-header sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[#E1E6E1] bg-[#FFFFFF] px-4 md:px-6">
+        <header className="wc-shell-header sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[var(--lg-line)] bg-[var(--lg-surface)] px-4 md:px-6">
           {/* Left: Mobile trigger, Sidebar Toggle & Breadcrumb */}
           <div className="flex items-center gap-3">
             <button
               aria-label="Open navigation"
               onClick={() => setMobileOpen(true)}
-              className="rounded-md p-1.5 text-[#64766E] hover:bg-[#edf5f4] md:hidden"
+              className="rounded-md p-1.5 text-[var(--lg-muted)] hover:bg-[var(--lg-tealbg)] md:hidden"
             >
               <Menu className="h-4 w-4" />
             </button>
@@ -412,30 +418,30 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
             <button
               onClick={toggleCollapse}
               title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-              className="hidden md:inline-flex items-center gap-1.5 rounded-md border border-[#E1E6E1] bg-[#FFFFFF] px-2 py-1 text-xs font-medium text-[#64766E] hover:text-[#08242d] hover:border-[#005859] transition-colors"
+              className="hidden md:inline-flex items-center gap-1.5 rounded-md border border-[var(--lg-line)] bg-[var(--lg-surface)] px-2 py-1 text-xs font-medium text-[var(--lg-muted)] hover:text-[var(--lg-ink)] hover:border-[var(--lg-teal)] transition-colors"
             >
-              <PanelLeft className="h-3.5 w-3.5 text-[#005859]" />
+              <PanelLeft className="h-3.5 w-3.5 text-[var(--lg-teal)]" />
               <span className="text-[11px]">
                 {isCollapsed ? "Expand" : "Collapse"}
               </span>
             </button>
 
             <span className="md:hidden"><WeCareLogo compact /></span>
-            <div className="flex items-center gap-1.5 text-xs text-[#64766E]">
+            <div className="flex items-center gap-1.5 text-xs text-[var(--lg-muted)]">
               <span className="brand-breadcrumb">NurseCare Monitor</span>
-              <span className="text-[#A5B2AC]">/</span>
-              <strong className="text-[#08242d] font-semibold">{title}</strong>
+              <span className="text-[var(--lg-faint)]">/</span>
+              <strong className="text-[var(--lg-ink)] font-semibold">{title}</strong>
             </div>
           </div>
 
           {/* Center: Ward Selector */}
-          <div className="hidden sm:flex items-center gap-1.5 rounded-md border border-[#E1E6E1] bg-[#FFFFFF] px-2.5 py-1 text-xs text-[#64766E]">
-            <Building2 className="h-3.5 w-3.5 text-[#005859]" />
-            <span className="text-[#64766E]">Ward:</span>
+          <div className="hidden sm:flex items-center gap-1.5 rounded-md border border-[var(--lg-line)] bg-[var(--lg-surface)] px-2.5 py-1 text-xs text-[var(--lg-muted)]">
+            <Building2 className="h-3.5 w-3.5 text-[var(--lg-teal)]" />
+            <span className="text-[var(--lg-muted)]">Ward:</span>
             <select
               value={activeWard}
               onChange={(e) => setActiveWard(e.target.value)}
-              className="bg-transparent font-medium text-[#08242d] outline-hidden cursor-pointer text-xs"
+              className="bg-transparent font-medium text-[var(--lg-ink)] outline-hidden cursor-pointer text-xs"
             >
               <option value="all">All Wards</option>
               {WARDS.map((w) => (
@@ -450,25 +456,29 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
           <div className="flex items-center gap-2">
             <Link
               to="/notifications"
-              className="relative rounded-md border border-[#E1E6E1] p-1.5 text-[#64766E] hover:bg-[#edf5f4] hover:text-[#08242d] transition-colors"
+              className="relative rounded-md border border-[var(--lg-line)] p-1.5 text-[var(--lg-muted)] hover:bg-[var(--lg-tealbg)] hover:text-[var(--lg-ink)] transition-colors"
               title="Notifications"
             >
               <Bell className="h-3.5 w-3.5" />
               {unreadNotifs > 0 && (
-                <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#C24152] text-[8px] font-bold text-white">
+                <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[var(--lg-bad)] text-[8px] font-bold text-[var(--lg-on)]">
                   {unreadNotifs}
                 </span>
               )}
             </Link>
 
+            <button type="button" onClick={toggleNight} aria-pressed={night} title={night ? "Switch to day theme" : "Night shift: dark, low-glare theme"} className="flex h-8 items-center gap-1.5 rounded-lg border border-[var(--lg-line)] px-2.5 text-xs font-medium text-[var(--lg-teal)] hover:bg-[var(--lg-tealbg)]">
+              {night ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+              <span className="hidden sm:inline">{night ? "Day" : "Night shift"}</span>
+            </button>
             <LanguageToggle />
 
-            <div className="hidden md:flex items-center gap-2 pl-2 border-l border-[#E1E6E1]">
-              <span className="h-2 w-2 rounded-full bg-[#005859]" />
+            <div className="hidden md:flex items-center gap-2 pl-2 border-l border-[var(--lg-line)]">
+              <span className="h-2 w-2 rounded-full bg-[var(--lg-teal)]" />
               {!isDemoMode && usableWorkspaces.length > 1 ? (
                 <select
                   aria-label="Hospital workspace"
-                  className="text-xs font-medium text-[#08242d] bg-transparent border border-[#E1E6E1] rounded-md px-1 py-0.5"
+                  className="text-xs font-medium text-[var(--lg-ink)] bg-transparent border border-[var(--lg-line)] rounded-md px-1 py-0.5"
                   value={org.activeHospitalId ?? ""}
                   onChange={(e) => setActiveHospital(e.target.value)}
                 >
@@ -477,7 +487,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
                   ))}
                 </select>
               ) : (
-                <span className="text-xs font-medium text-[#08242d]">
+                <span className="text-xs font-medium text-[var(--lg-ink)]">
                   {isDemoMode ? "Demo workspace" : activeWorkspace ? activeWorkspace.hospital_name : "Supervisor workspace"}
                 </span>
               )}
@@ -510,9 +520,9 @@ function WorkspaceGate({ status, emailVerified, hasSuspended }: { status: "onboa
           ? "Your account is not yet a member of a hospital. Ask your hospital administrator for an invitation, or submit a hospital registration request."
           : "Verify your email address, then ask your hospital administrator for an invitation.";
   return (
-    <div role="status" className="rounded-2xl border border-[#E2E7EF] bg-white p-12 text-center">
-      <p className="text-sm font-bold text-[#08242d]">{status === "error" ? "Workspace unavailable" : "Workspace setup required"}</p>
-      <p className="mt-2 text-sm text-[#64748B]">{message}</p>
+    <div role="status" className="rounded-2xl border border-[var(--lg-line)] bg-[var(--lg-surface)] p-12 text-center">
+      <p className="text-sm font-bold text-[var(--lg-ink)]">{status === "error" ? "Workspace unavailable" : "Workspace setup required"}</p>
+      <p className="mt-2 text-sm text-[var(--lg-muted)]">{message}</p>
     </div>
   );
 }
@@ -524,30 +534,30 @@ const STATUS_CONFIG: Record<
   normal: {
     label: "Normal",
     labelKey: "stress.normal",
-    bgCls: "bg-[#e4f2f0]",
-    textCls: "text-[#005859]",
-    dotCls: "bg-[#005859]",
+    bgCls: "bg-[var(--lg-tealbg)]",
+    textCls: "text-[var(--lg-teal)]",
+    dotCls: "bg-[var(--lg-teal)]",
   },
   moderate: {
     label: "Moderate",
     labelKey: "stress.moderate",
-    bgCls: "bg-[#FFF3DD]",
-    textCls: "text-[#B7791F]",
-    dotCls: "bg-[#B7791F]",
+    bgCls: "bg-[var(--lg-warnbg)]",
+    textCls: "text-[var(--lg-warnt)]",
+    dotCls: "bg-[var(--lg-warnt)]",
   },
   high: {
     label: "Elevated",
     labelKey: "stress.high",
-    bgCls: "bg-[#FDE8EA]",
-    textCls: "text-[#C24152]",
-    dotCls: "bg-[#C24152]",
+    bgCls: "bg-[var(--lg-badbg)]",
+    textCls: "text-[var(--lg-bad)]",
+    dotCls: "bg-[var(--lg-bad)]",
   },
   unknown: {
     label: "Unknown",
     labelKey: "stress.unknown",
-    bgCls: "bg-[#edf5f4]",
-    textCls: "text-[#64766E]",
-    dotCls: "bg-[#64766E]",
+    bgCls: "bg-[var(--lg-tealbg)]",
+    textCls: "text-[var(--lg-muted)]",
+    dotCls: "bg-[var(--lg-muted)]",
   },
 };
 
@@ -555,8 +565,8 @@ export function StressBadge({ level, stale }: { level?: StressLevel | undefined;
   const t = useT();
   if (!level) {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#edf5f4] px-2 py-0.5 text-xs font-medium text-[#64766E]">
-        <span className="h-1.5 w-1.5 rounded-full bg-[#64766E]" />
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--lg-tealbg)] px-2 py-0.5 text-xs font-medium text-[var(--lg-muted)]">
+        <span className="h-1.5 w-1.5 rounded-full bg-[var(--lg-muted)]" />
         {t("stress.none") || "Unknown"}
       </span>
     );
