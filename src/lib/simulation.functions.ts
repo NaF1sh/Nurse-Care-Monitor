@@ -107,10 +107,14 @@ export function validatePredictInput(input: PredictInput): PredictInput {
   return input;
 }
 
-/** Map the model's state label. Unrecognized labels stay "unknown" — never guessed. */
+/**
+ * Map the model's state label. The model's ladder is NORMAL -> ALERT -> HIGH_STRESS; ALERT is its
+ * early warning and is shown as "moderate" (team decision, 2026-12-10). Other labels stay "unknown".
+ */
 export function mapState(state: unknown): StressLevel {
   const s = String(state ?? "").toUpperCase().trim();
   if (s === "HIGH_STRESS" || s === "HIGH") return "high";
+  if (s === "ALERT") return "moderate";
   if (s === "NORMAL") return "normal";
   return "unknown";
 }
