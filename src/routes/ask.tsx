@@ -15,6 +15,7 @@ const SUGGESTIONS = [
   "Which ward needs help right now?",
   "Who in ICU can take an urgent admission?",
   "How has Ayesha's stress changed in the last hour?",
+  "Who can see my stress data?",
   "Emergency e ke ke available?",
 ];
 
@@ -23,6 +24,7 @@ const TOOL_LABEL: Record<string, string> = {
   list_nurses: "checked nurses on shift",
   recommend_nurse: "ran the assignment logic",
   get_band_history: "read band history",
+  search_handbook: "searched the NurseCare handbook",
 };
 
 type Msg = ChatTurn & { tools?: string[]; error?: boolean };
@@ -44,10 +46,14 @@ function AskPage() {
     setBusy(true);
     try {
       const history = next.filter((m) => !m.error).map(({ role, text }) => ({ role, text }));
-      const r = await askNurseCare({ data: { messages: history } });
+      // Never leave the user stuck on "Thinking…": give up after 50 seconds.
+      const r = await Promise.race([
+        askNurseCare({ data: { messages: history } }),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 50_000)),
+      ]);
       setMessages([...next, r.ok ? { role: "assistant", text: r.text, tools: r.tools } : { role: "assistant", text: r.text, error: true }]);
     } catch {
-      setMessages([...next, { role: "assistant", text: "Something went wrong. Try again.", error: true }]);
+      setMessages([...next, { role: "assistant", text: "No answer came back (the AI service may be busy or the page lost its connection). Try again in a minute.", error: true }]);
     } finally {
       setBusy(false);
     }
