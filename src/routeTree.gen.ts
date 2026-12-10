@@ -21,6 +21,7 @@ import { Route as LandingRouteImport } from './routes/landing'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as PredictionsRouteImport } from './routes/predictions'
 import { Route as ReportsRouteImport } from './routes/reports'
+import { Route as RequestRouteImport } from './routes/request'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SimulationRouteImport } from './routes/simulation'
@@ -90,6 +91,11 @@ const ReportsRoute = ReportsRouteImport.update({
   path: '/reports',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RequestRoute = RequestRouteImport.update({
+  id: '/request',
+  path: '/request',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
@@ -144,6 +150,7 @@ export interface FileRoutesByFullPath {
   '/notifications': typeof NotificationsRoute
   '/predictions': typeof PredictionsRoute
   '/reports': typeof ReportsRoute
+  '/request': typeof RequestRoute
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
   '/simulation': typeof SimulationRoute
@@ -166,6 +173,7 @@ export interface FileRoutesByTo {
   '/notifications': typeof NotificationsRoute
   '/predictions': typeof PredictionsRoute
   '/reports': typeof ReportsRoute
+  '/request': typeof RequestRoute
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
   '/simulation': typeof SimulationRoute
@@ -189,6 +197,7 @@ export interface FileRoutesById {
   '/notifications': typeof NotificationsRoute
   '/predictions': typeof PredictionsRoute
   '/reports': typeof ReportsRoute
+  '/request': typeof RequestRoute
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
   '/simulation': typeof SimulationRoute
@@ -213,6 +222,7 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/predictions'
     | '/reports'
+    | '/request'
     | '/reset-password'
     | '/settings'
     | '/simulation'
@@ -235,6 +245,7 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/predictions'
     | '/reports'
+    | '/request'
     | '/reset-password'
     | '/settings'
     | '/simulation'
@@ -257,6 +268,7 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/predictions'
     | '/reports'
+    | '/request'
     | '/reset-password'
     | '/settings'
     | '/simulation'
@@ -280,6 +292,7 @@ export interface RootRouteChildren {
   NotificationsRoute: typeof NotificationsRoute
   PredictionsRoute: typeof PredictionsRoute
   ReportsRoute: typeof ReportsRoute
+  RequestRoute: typeof RequestRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SettingsRoute: typeof SettingsRoute
   SimulationRoute: typeof SimulationRoute
@@ -376,6 +389,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReportsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/request': {
+      id: '/request'
+      path: '/request'
+      fullPath: '/request'
+      preLoaderRoute: typeof RequestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reset-password': {
       id: '/reset-password'
       path: '/reset-password'
@@ -448,6 +468,7 @@ const rootRouteChildren: RootRouteChildren = {
   NotificationsRoute: NotificationsRoute,
   PredictionsRoute: PredictionsRoute,
   ReportsRoute: ReportsRoute,
+  RequestRoute: RequestRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SettingsRoute: SettingsRoute,
   SimulationRoute: SimulationRoute,

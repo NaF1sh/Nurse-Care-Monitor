@@ -23,6 +23,8 @@ export interface SendNotificationsInput {
 export interface SendNotificationsResult {
   stored: number;
   rejected: number;
+  /** Ids of the messages stored, in recipient order, so the sender can follow replies. */
+  notification_ids: string[];
   devices_notified: number;
   push_status: "sent" | "no_devices" | "unavailable" | "failed";
   /** Why push is unavailable; names the problem only, never any part of the secret. */
@@ -84,6 +86,7 @@ export const sendNurseNotifications = createServerFn({ method: "POST" })
     const result: SendNotificationsResult = {
       stored: created.length,
       rejected: data.nurse_ids.length - created.length,
+      notification_ids: created,
       devices_notified: 0,
       push_status: "no_devices",
     };

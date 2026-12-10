@@ -76,7 +76,9 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
   });
 
   const [isResizing, setIsResizing] = useState(false);
-  const [advancedOpen, setAdvancedOpen] = useState(() => typeof window !== "undefined" && localStorage.getItem("wecare-advanced-open") === "true");
+  // Read after mount so the server and first client render match.
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  useEffect(() => { if (localStorage.getItem("wecare-advanced-open") === "true") setAdvancedOpen(true); }, []);
   const toggleAdvanced = () => setAdvancedOpen((v) => { localStorage.setItem("wecare-advanced-open", String(!v)); return !v; });
   const sidebarRef = useRef<HTMLElement>(null);
 
@@ -151,6 +153,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
     {
       title: "MAIN",
       items: [
+        { to: "/request", label: "Request a nurse", icon: HeartHandshake },
         { to: "/", label: "Ward now", icon: Activity },
         { to: "/notifications", label: "Messages", icon: Bell, badge: unreadNotifs > 0 ? unreadNotifs : undefined },
         { to: "/reports", label: "Reports", icon: ClipboardList },
