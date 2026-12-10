@@ -326,9 +326,9 @@ function WellbeingChart({ daily }: { daily: DailyRecord[] }) {
         <YAxis tick={axis} />
         <Tooltip formatter={(v) => `${v} h`} />
         <Legend wrapperStyle={{ fontSize: 10 }} />
-        <Bar dataKey="green" name="Can help" stackId="a" fill={C.green} />
-        <Bar dataKey="amber" name="Busy" stackId="a" fill={C.amber} />
-        <Bar dataKey="red" name="Overloaded" stackId="a" fill={C.red} radius={[3, 3, 0, 0]} />
+        <Bar dataKey="green" name="Available" stackId="a" fill={C.green} />
+        <Bar dataKey="amber" name="Limited" stackId="a" fill={C.amber} />
+        <Bar dataKey="red" name="At capacity" stackId="a" fill={C.red} radius={[3, 3, 0, 0]} />
       </BarChart>
     </ChartBox>
   );

@@ -33,16 +33,16 @@ export const Route = createFileRoute("/capacity")({
 });
 
 const COLOUR: Record<CapacityColour, { label: string; dot: string; chip: string }> = {
-  green: { label: "Can help", dot: "bg-[var(--lg-ok)]", chip: "bg-[var(--lg-okbg)] text-[var(--lg-okt)]" },
-  amber: { label: "Busy", dot: "bg-[var(--lg-warn)]", chip: "bg-[var(--lg-warnbg)] text-[var(--lg-warnt)]" },
-  red: { label: "Overloaded", dot: "bg-[var(--lg-bad)]", chip: "bg-[var(--lg-badbg)] text-[var(--lg-badt)]" },
+  green: { label: "Available", dot: "bg-[var(--lg-ok)]", chip: "bg-[var(--lg-okbg)] text-[var(--lg-okt)]" },
+  amber: { label: "Limited", dot: "bg-[var(--lg-warn)]", chip: "bg-[var(--lg-warnbg)] text-[var(--lg-warnt)]" },
+  red: { label: "At capacity", dot: "bg-[var(--lg-bad)]", chip: "bg-[var(--lg-badbg)] text-[var(--lg-badt)]" },
   unknown: { label: "No data", dot: "bg-[var(--lg-faint)]", chip: "bg-[var(--lg-line2)] text-[var(--lg-muted)]" },
 };
 const STRAIN: Record<StrainLevel, { label: string; bar: string; text: string }> = {
-  calm: { label: "Calm", bar: "bg-[var(--lg-ok)]", text: "text-[var(--lg-okt)]" },
-  busy: { label: "Busy", bar: "bg-[var(--lg-warn)]", text: "text-[var(--lg-warnt)]" },
-  strained: { label: "Needs attention", bar: "bg-[var(--lg-coral)]", text: "text-[var(--lg-badt)]" },
-  critical: { label: "Needs help now", bar: "bg-[var(--lg-bad)]", text: "text-[var(--lg-badt)]" },
+  calm: { label: "Stable", bar: "bg-[var(--lg-ok)]", text: "text-[var(--lg-okt)]" },
+  busy: { label: "Elevated", bar: "bg-[var(--lg-warn)]", text: "text-[var(--lg-warnt)]" },
+  strained: { label: "High", bar: "bg-[var(--lg-coral)]", text: "text-[var(--lg-badt)]" },
+  critical: { label: "Critical", bar: "bg-[var(--lg-bad)]", text: "text-[var(--lg-badt)]" },
 };
 const REQUEST_TYPES = [
   { value: "admission", label: "New admission", heavy: true },
@@ -128,47 +128,55 @@ export function CapacityPage() {
   return (
     <div className="space-y-6">
       {tourStep !== null && <GuidedTour step={tourStep} onStep={setTourStep} onSelectWard={setWard} />}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h1 className="text-base font-semibold text-[var(--lg-ink)]">Ward now</h1>
-        <p className="mt-0.5 text-xs text-[var(--lg-muted)]">
-          Who can take more work right now, and who needs a break. Colours come from stress and workload; you never see health data.
-        </p>
-        <p className="mt-1 text-[11px] text-[var(--lg-faint)]">
-          {demo ? "Demo shift with sample data." : "Live data. Workload is not recorded yet, so colours use stress only."}
-        </p>
-      </div>
-      <Button onClick={() => { setWard("ICU"); setTourStep(0); }} className="h-8 bg-[var(--lg-teal)] text-xs text-[var(--lg-on)] hover:bg-[var(--lg-ink2)]"><PlayCircle className="mr-1.5 h-4 w-4" /> Show me how it works</Button>
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--lg-line)] pb-4">
+        <div>
+          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--lg-muted)]">
+            <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--lg-ok)] opacity-60" /><span className="relative inline-flex h-2 w-2 rounded-full bg-[var(--lg-ok)]" /></span>
+            {demo ? "Demo shift" : "Live"} · Updated <span suppressHydrationWarning className="font-mono tabular-nums">{now ? new Date(now).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "--:--:--"}</span>
+          </div>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[var(--lg-ink)]">Ward now</h1>
+          <p className="mt-0.5 text-sm text-[var(--lg-muted)]">Staff capacity by ward, from wearable stress signals and recorded workload. No health data is shown.</p>
+          {!demo && <p className="mt-1 text-xs text-[var(--lg-faint)]">Workload is not recorded yet, so status uses stress only.</p>}
+        </div>
+        <Button variant="outline" onClick={() => { setWard("ICU"); setTourStep(0); }} className="h-8 text-xs"><PlayCircle className="mr-1.5 h-4 w-4" /> Guided demo</Button>
       </div>
 
+      <HospitalSummary team={team} wards={wards} now={now} />
+
       {/* Ward strain gauges */}
-      <section id="tour-wards" aria-label="Ward strain" className={cn(tourRing(tourStep, "tour-wards"), "grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5")}>
-        {wards.map((w) => {
-          const s = wardStrain(team, w);
-          return (
-            <button
-              key={w}
-              type="button"
-              onClick={() => setWard(w)}
-              aria-pressed={w === activeWard}
-              className={cn("rounded-lg border bg-[var(--lg-surface)] p-3 text-left shadow-xs transition", w === activeWard ? "border-[var(--lg-teal)] ring-1 ring-[var(--lg-teal)]" : "border-[var(--lg-line)] hover:border-[var(--lg-faint)]")}
-            >
-              <div className="flex items-center justify-between">
-                <span className="truncate text-sm font-semibold text-[var(--lg-ink)]">{w}</span>
-                <span className={cn("ml-2 shrink-0 text-[11px] font-semibold", STRAIN[s.level].text)}>{STRAIN[s.level].label}</span>
-              </div>
-              <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--lg-line2)]" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={s.strain} aria-label={`${w} strain`}>
-                <div className={cn("h-full rounded-full", STRAIN[s.level].bar)} style={{ width: `${Math.max(4, s.strain)}%` }} />
-              </div>
-              <div className="mt-2 flex gap-2 text-[11px] text-[var(--lg-muted)]">
-                {(["green", "amber", "red"] as const).map((c) => (
-                  <span key={c} className="flex items-center gap-1"><i className={cn("inline-block h-2 w-2 rounded-full", COLOUR[c].dot)} />{s.counts[c]}</span>
-                ))}
-                {s.counts.unknown > 0 && <span className="flex items-center gap-1"><i className={cn("inline-block h-2 w-2 rounded-full", COLOUR.unknown.dot)} />{s.counts.unknown}</span>}
-              </div>
-            </button>
-          );
-        })}
+      <section id="tour-wards" aria-label="Ward strain" className={cn(tourRing(tourStep, "tour-wards"), "overflow-hidden rounded-lg border border-[var(--lg-line)] bg-[var(--lg-surface)]")}>
+        <div className="overflow-x-auto">
+        <table className="w-full min-w-[560px] text-sm">
+          <thead className="bg-[var(--lg-surface2)] text-left text-[11px] font-semibold uppercase tracking-wider text-[var(--lg-muted)]">
+            <tr><th className="px-4 py-2.5">Ward</th><th className="px-4 py-2.5">Status</th><th className="px-4 py-2.5 w-[30%]">Strain</th><th className="px-3 py-2.5 text-right">Available</th><th className="px-3 py-2.5 text-right">Limited</th><th className="px-4 py-2.5 text-right">At capacity</th></tr>
+          </thead>
+          <tbody className="divide-y divide-[var(--lg-line2)]">
+            {wards.map((w) => {
+              const s = wardStrain(team, w);
+              const sel = w === activeWard;
+              return (
+                <tr key={w} onClick={() => setWard(w)} aria-selected={sel} className={cn("cursor-pointer transition-colors", sel ? "bg-[var(--lg-tealbg)]" : "hover:bg-[var(--lg-surface2)]")}>
+                  <td className={cn("px-4 py-3 font-semibold text-[var(--lg-ink)]", sel && "border-l-[3px] border-[var(--lg-teal)]")}>
+                    <button type="button" aria-pressed={sel} onClick={() => setWard(w)} className="text-left">{w}</button>
+                  </td>
+                  <td className="px-4 py-3"><span className={cn("inline-flex items-center gap-1.5 text-xs font-semibold", STRAIN[s.level].text)}><i className={cn("inline-block h-2 w-2 rounded-full", STRAIN[s.level].bar)} />{STRAIN[s.level].label}</span></td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-2">
+                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--lg-line2)]" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={s.strain} aria-label={`${w} strain`}>
+                        <div className={cn("h-full rounded-full", STRAIN[s.level].bar)} style={{ width: `${Math.max(4, s.strain)}%` }} />
+                      </div>
+                      <span className="w-9 text-right font-mono text-xs tabular-nums text-[var(--lg-muted)]">{s.strain}%</span>
+                    </div>
+                  </td>
+                  <td className="px-3 py-3 text-right font-mono tabular-nums text-[var(--lg-okt)]">{s.counts.green}</td>
+                  <td className="px-3 py-3 text-right font-mono tabular-nums text-[var(--lg-warnt)]">{s.counts.amber}</td>
+                  <td className="px-4 py-3 text-right font-mono tabular-nums text-[var(--lg-badt)]">{s.counts.red}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        </div>
       </section>
 
       {(() => {
@@ -177,7 +185,7 @@ export function CapacityPage() {
         return (
           <div className={cn("flex items-start gap-2 rounded-lg border p-3 text-xs", s.level === "critical" ? "border-[var(--lg-bad)]/40 bg-[var(--lg-badbg)]/60 text-[var(--lg-badt)]" : "border-[var(--lg-coral)]/40 bg-[var(--lg-badbg)] text-[var(--lg-badt)]")}>
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span><strong>{activeWard}: {s.level === "critical" ? "nobody can take more work." : "getting overloaded."}</strong> {s.level === "critical" ? "Ask the nursing supervisor for a float nurse." : "Avoid giving new patients to overloaded nurses."}</span>
+            <span><strong>{activeWard}: {s.level === "critical" ? "critical strain, no nurse available." : "high strain."}</strong> {s.level === "critical" ? "Ask the nursing supervisor for a float nurse." : "Avoid assigning new patients to nurses at capacity."}</span>
           </div>
         );
       })()}
@@ -206,7 +214,7 @@ export function CapacityPage() {
                         {prot && <span className="flex items-center gap-1 rounded bg-[var(--lg-infobg)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--lg-infot)]"><ShieldCheck className="h-3 w-3" /> Resting · <span className="font-mono tabular-nums">{formatLeft(left)}</span> left</span>}
                       </div>
                       <p className="mt-0.5 text-[11px] text-[var(--lg-muted)]">
-                        {c.reasons.length ? c.reasons.slice(0, 2).map(plainReason).join(" · ") : "Calm, light load"}
+                        {c.reasons.length ? c.reasons.slice(0, 2).map(plainReason).join(" · ") : "Normal stress, light workload"}
                       </p>
                     </div>
                     {demo && (
@@ -224,7 +232,7 @@ export function CapacityPage() {
 
         {/* Request help */}
         <section id="tour-help" className={cn("rounded-lg border border-[var(--lg-line)] bg-[var(--lg-surface)] p-4 shadow-xs lg:col-span-5", tourRing(tourStep, "tour-help"))}>
-          <h2 className="flex items-center gap-1.5 text-sm font-semibold text-[var(--lg-ink)]"><UserPlus className="h-4 w-4 text-[var(--lg-teal)]" /> Who can help?</h2>
+          <h2 className="flex items-center gap-1.5 text-sm font-semibold text-[var(--lg-ink)]"><UserPlus className="h-4 w-4 text-[var(--lg-teal)]" /> Assignment recommendation</h2>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <label className="text-[11px] font-medium text-[var(--lg-muted)]">What is needed
               <select className="mt-1 h-8 w-full rounded-md border border-[var(--lg-line)] bg-[var(--lg-surface)] px-2 text-xs text-[var(--lg-ink)]" value={type} onChange={(e) => setType(e.target.value as typeof type)}>
@@ -322,4 +330,30 @@ function plainExclusion(reason: string) {
 function formatLeft(ms: number) {
   const total = Math.ceil(ms / 1000);
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+}
+
+/** Hospital-wide headline numbers for the current shift. */
+function HospitalSummary({ team, wards, now }: { team: NurseState[]; wards: string[]; now: number }) {
+  const onShift = team.filter((n) => n.onDuty);
+  const caps = onShift.map((n) => computeCapacity(n).colour);
+  const resting = onShift.filter((n) => isProtected(n, now)).length;
+  const needAction = wards.filter((w) => { const l = wardStrain(team, w).level; return l === "strained" || l === "critical"; }).length;
+  const items = [
+    { label: "On shift", value: onShift.length, tone: "text-[var(--lg-ink)]" },
+    { label: "Available", value: caps.filter((c) => c === "green").length, tone: "text-[var(--lg-okt)]" },
+    { label: "Limited", value: caps.filter((c) => c === "amber").length, tone: "text-[var(--lg-warnt)]" },
+    { label: "At capacity", value: caps.filter((c) => c === "red").length, tone: "text-[var(--lg-badt)]" },
+    { label: "Resting", value: resting, tone: "text-[var(--lg-infot)]" },
+    { label: "Wards needing action", value: needAction, tone: needAction ? "text-[var(--lg-badt)]" : "text-[var(--lg-ink)]" },
+  ];
+  return (
+    <section aria-label="Hospital summary" className="grid grid-cols-2 divide-[var(--lg-line)] overflow-hidden rounded-lg border border-[var(--lg-line)] bg-[var(--lg-surface)] sm:grid-cols-3 lg:grid-cols-6 lg:divide-x">
+      {items.map((it) => (
+        <div key={it.label} className="px-4 py-3">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--lg-muted)]">{it.label}</p>
+          <p className={cn("mt-1 font-mono text-2xl font-semibold tabular-nums", it.tone)}>{it.value}</p>
+        </div>
+      ))}
+    </section>
+  );
 }

@@ -78,9 +78,9 @@ const STEPS: Step[] = [
       <>
         <p>Stress alone is not enough: a calm nurse with 12 patients still cannot take more. So we combine stress with workload: patients (very sick ones count double), pending tasks, hours on shift and missed breaks.</p>
         <div className="mt-2 flex flex-wrap gap-2 text-xs">
-          <span className="rounded bg-[var(--lg-okbg)] px-2 py-1 font-semibold text-[var(--lg-okt)]">Can help</span>
-          <span className="rounded bg-[var(--lg-warnbg)] px-2 py-1 font-semibold text-[var(--lg-warnt)]">Busy</span>
-          <span className="rounded bg-[var(--lg-badbg)] px-2 py-1 font-semibold text-[var(--lg-badt)]">Overloaded</span>
+          <span className="rounded bg-[var(--lg-okbg)] px-2 py-1 font-semibold text-[var(--lg-okt)]">Available</span>
+          <span className="rounded bg-[var(--lg-warnbg)] px-2 py-1 font-semibold text-[var(--lg-warnt)]">Limited</span>
+          <span className="rounded bg-[var(--lg-badbg)] px-2 py-1 font-semibold text-[var(--lg-badt)]">At capacity</span>
         </div>
         <p>Managers see only this colour and a short reason like "10 patients, 2 missed breaks". They never see heart rate or stress numbers.</p>
       </>
@@ -94,7 +94,7 @@ const STEPS: Step[] = [
     status: "demo",
     body: (
       <>
-        <p>When a new admission or a call for help comes in, the charge nurse opens <strong>Who can help?</strong>. NurseCare suggests the best nurse:</p>
+        <p>When a new admission or a call for help comes in, the charge nurse opens <strong>Assignment recommendation</strong>. NurseCare suggests the best nurse:</p>
         <ol className="ml-4 list-decimal space-y-1">
           <li>Leaves out nurses who are overloaded, resting, on another ward or missing a needed skill.</li>
           <li>Ranks the rest by how much room they have.</li>
@@ -104,7 +104,7 @@ const STEPS: Step[] = [
         <p>The charge nurse always makes the final decision.</p>
       </>
     ),
-    tryIt: { to: "/", label: "Try Who can help?" },
+    tryIt: { to: "/", label: "Try the recommendation" },
   },
   {
     id: "phone",
@@ -126,7 +126,7 @@ const STEPS: Step[] = [
     status: "demo",
     body: (
       <>
-        <p>Each ward shows <strong>Calm</strong>, <strong>Busy</strong>, <strong>Needs attention</strong> or <strong>Needs help now</strong>. When a ward runs out of room, the nursing supervisor is told to move a float nurse.</p>
+        <p>Each ward shows <strong>Calm</strong>, <strong>Limited</strong>, <strong>Needs attention</strong> or <strong>Needs help now</strong>. When a ward runs out of room, the nursing supervisor is told to move a float nurse.</p>
         <p>After a hard event, the charge nurse can <strong>give 30 minutes of rest</strong>: the nurse is not asked for urgent or heavy work unless she says she is ready.</p>
       </>
     ),
@@ -230,7 +230,7 @@ function HowItWorks() {
       </section>
 
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--lg-line)] bg-[var(--lg-surface)] p-4">
-        <div className="flex items-center gap-2 text-sm text-[var(--lg-ink)]"><BellRing className="h-4 w-4 text-[var(--lg-coral)]" /> Ready to try it? Open Ward now and press <strong>Show me how it works</strong>.</div>
+        <div className="flex items-center gap-2 text-sm text-[var(--lg-ink)]"><BellRing className="h-4 w-4 text-[var(--lg-coral)]" /> Ready to try it? Open Ward now and press <strong>Guided demo</strong>.</div>
         <Link to="/" className="inline-flex h-8 items-center rounded-md bg-[var(--lg-teal)] px-3 text-xs font-medium text-[var(--lg-on)] hover:bg-[var(--lg-ink2)]">Open Ward now <ArrowRight className="ml-1 h-3.5 w-3.5" /></Link>
       </section>
     </div>

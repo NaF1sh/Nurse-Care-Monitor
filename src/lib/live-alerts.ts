@@ -65,7 +65,7 @@ const DEMO_EVENTS: { weight: number; make: Make }[] = [
   { weight: 2, make: (n) => ({ level: "urgent", title: `${n.name} is overloaded`, detail: "High stress and heavy workload. Give her a break.", ward: n.ward, href: "/" }) },
   { weight: 1, make: (n) => ({ level: "urgent", title: `SOS from ${n.name}`, detail: "She pressed the distress button. Go to her now.", ward: n.ward, href: "/" }) },
   { weight: 2, make: (n) => ({ level: "info", title: `${n.name} accepted a request`, detail: "On her way to the patient.", ward: n.ward, href: "/request" }) },
-  { weight: 2, make: (n) => ({ level: "good", title: `${n.name} finished her rest`, detail: "Back to Can help.", ward: n.ward, href: "/" }) },
+  { weight: 2, make: (n) => ({ level: "good", title: `${n.name} finished her rest`, detail: "Back to Available.", ward: n.ward, href: "/" }) },
   { weight: 2, make: (n) => ({ level: "warning", title: `${n.name} missed a break`, detail: "6 hours without a break.", ward: n.ward, href: "/" }) },
   { weight: 1, make: (n) => ({ level: "warning", title: `${n.ward} ward is getting strained`, detail: "Most nurses are busy or overloaded.", ward: n.ward, href: "/" }) },
 ];

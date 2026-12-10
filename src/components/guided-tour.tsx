@@ -13,7 +13,7 @@ export const TOUR_STEPS = [
   {
     target: "tour-nurses",
     title: "2. Stress + workload = a simple colour",
-    text: "We combine stress with her workload: patients, tasks, hours, missed breaks. Managers only see Can help, Busy or Overloaded, never health data.",
+    text: "We combine stress with her workload: patients, tasks, hours, missed breaks. Managers only see Available, Limited or At capacity, never health data.",
   },
   {
     target: "tour-wards",
@@ -23,7 +23,7 @@ export const TOUR_STEPS = [
   {
     target: "tour-help",
     title: "4. Send work to the right nurse",
-    text: "A new admission comes in. We suggest the nurse with room who has done the least heavy work today. Overloaded or resting nurses are not asked.",
+    text: "A new admission comes in. We suggest the nurse with room who has done the least heavy work today. Nurses at capacity or resting are not asked.",
   },
   {
     target: "tour-help",
