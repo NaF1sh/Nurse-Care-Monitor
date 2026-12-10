@@ -70,31 +70,45 @@ export const askNurseCare = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<ChatReply> => {
     const key = process.env["GEMINI_API_KEY"];
     if (!key) return { ok: false, reason: "not_configured", text: "Ask NurseCare is not switched on yet (no Gemini key on the server)." };
-    const model = (process.env["GEMINI_MODEL"] || "gemini-flash-latest").replace(/[^a-z0-9.\-]/gi, "");
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+    // Google's free tier often answers 503 ("overloaded"): retry, then fall back to lighter models.
+    const models = [...new Set([process.env["GEMINI_MODEL"] || "gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash"])]
+      .map((m) => m.replace(/[^a-z0-9.\-]/gi, ""));
     const cfg = toolConfig();
     const contents: Content[] = data.messages.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.text }] }));
     const used: string[] = [];
 
     for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
-      let res: Response;
-      try {
-        res = await fetch(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-          body: JSON.stringify({ systemInstruction: { parts: [{ text: SYSTEM }] }, contents, tools: TOOLS, generationConfig: { temperature: 0.3, maxOutputTokens: 600 } }),
-          signal: AbortSignal.timeout(30_000),
-        });
-      } catch {
-        return { ok: false, reason: "model_error", text: "Could not reach Gemini. Try again in a moment." };
+      const body = JSON.stringify({ systemInstruction: { parts: [{ text: SYSTEM }] }, contents, tools: TOOLS, generationConfig: { temperature: 0.3, maxOutputTokens: 600 } });
+      let res: Response | null = null;
+      let model = models[0]!;
+      attempts: for (const m of models) {
+        for (let attempt = 0; attempt < 2; attempt++) {
+          model = m;
+          try {
+            res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+              body,
+              signal: AbortSignal.timeout(25_000),
+            });
+          } catch {
+            res = null;
+          }
+          // Busy or unavailable: wait briefly and retry, then try the next model. Anything else is final.
+          if (res && res.status !== 503 && res.status !== 500 && res.status !== 404) break attempts;
+          if (res?.status === 404) break;
+          await new Promise((r) => setTimeout(r, 800));
+        }
       }
+      if (!res) return { ok: false, reason: "model_error", text: "Could not reach Gemini. Try again in a moment." };
       if (res.status === 429) return { ok: false, reason: "rate_limited", text: "The free Gemini limit is used up for now. Try again in a minute (or tomorrow if the daily limit is reached)." };
+      if (res.status === 503 || res.status === 500) return { ok: false, reason: "model_error", text: "Gemini is busy right now (Google's free tier is overloaded). Try again in a minute." };
       if (!res.ok) {
         console.error(JSON.stringify({ event: "ask_nursecare_error", status: res.status, model }));
         return { ok: false, reason: "model_error", text: `Gemini returned an error (${res.status}). If this keeps happening, check GEMINI_MODEL in Vercel.` };
       }
-      const body = (await res.json()) as { candidates?: { content?: Content }[] };
-      const content = body.candidates?.[0]?.content;
+      const reply = (await res.json()) as { candidates?: { content?: Content }[] };
+      const content = reply.candidates?.[0]?.content;
       const parts = content?.parts ?? [];
       const calls = parts.filter((p) => p.functionCall);
       if (calls.length === 0) {
