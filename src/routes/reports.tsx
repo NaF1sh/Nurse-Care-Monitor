@@ -1,11 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { CalendarClock, Download, FileText, Lock, RefreshCw, ShieldAlert } from "lucide-react";
 import { useMemo, useState } from "react";
+import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { computeCapacity } from "@/lib/capacity";
 import { demoShift } from "@/lib/capacity-demo";
-import { buildReport, demoRecords, presetRange, type NurseReport, type ReportRange } from "@/lib/nurse-report";
+import { buildReport, demoRecords, presetRange, type DailyRecord, type NurseReport, type ReportRange } from "@/lib/nurse-report";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
@@ -212,6 +213,8 @@ function ReportView({ report: r, viewer, printing = false }: { report: NurseRepo
         <Stat label="Patient 👍 rate" value={pct(d.thumbsUpRate)} />
       </div>
 
+      <DutyCharts daily={r.daily} />
+
       <h3 className="mt-4 flex items-center gap-1.5 text-sm font-semibold text-[#08242d]">Wellbeing {viewer === "manager" && <Lock className="h-3.5 w-3.5 text-[#64766E]" />}</h3>
       {viewer === "nurse" ? (
         <>
@@ -221,6 +224,7 @@ function ReportView({ report: r, viewer, printing = false }: { report: NurseRepo
             <span className="bg-[#C24152]" style={{ flex: w.redShare }} />
           </div>
           <p className="mt-1 text-[11px] text-[#64766E]">Green {pct(w.greenShare)} · Amber {pct(w.amberShare)} · Red {pct(w.redShare)}</p>
+          <WellbeingChart daily={r.daily} />
           <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
             <Stat label="Red shifts in a row" value={w.redShiftStreak} />
             <Stat label="Missed breaks" value={w.missedBreaks} />
@@ -251,4 +255,81 @@ function managerSummary(r: NurseReport) {
   if (d.overtimeHours > 0) parts.push(`${d.overtimeHours} hours of overtime`);
   if (d.onTimeRate !== null) parts.push(`${pct(d.onTimeRate)} of patient requests answered on time`);
   return `${parts.join("; ")}.`;
+}
+
+const C = { teal: "#005859", turquoise: "#74d6ca", coral: "#FE7452", green: "#2E9E6B", amber: "#F7A936", red: "#C24152", grid: "#EEF1EF", text: "#64766E" };
+const dayLabel = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+const axis = { fontSize: 10, fill: C.text };
+
+function ChartBox({ title, children }: { title: string; children: React.ReactElement }) {
+  return (
+    <figure className="mt-3 break-inside-avoid">
+      <figcaption className="text-xs font-medium text-[#08242d]">{title}</figcaption>
+      <div className="mt-1 h-44 w-full">
+        <ResponsiveContainer width="100%" height="100%">{children}</ResponsiveContainer>
+      </div>
+    </figure>
+  );
+}
+
+/** Workload charts: visible to managers and the nurse. Days off are left out. */
+function DutyCharts({ daily }: { daily: DailyRecord[] }) {
+  const shifts = daily.filter((d) => d.hours > 0).map((d) => ({
+    day: dayLabel(d.date),
+    patients: d.patients,
+    heavy: d.heavyTasks,
+    overtime: d.overtimeHours,
+    onTime: d.requestsOnTime + d.requestsLate > 0 ? Math.round((d.requestsOnTime / (d.requestsOnTime + d.requestsLate)) * 100) : null,
+  }));
+  if (shifts.length < 2) return null;
+  return (
+    <div className="grid grid-cols-1 gap-2 2xl:grid-cols-2">
+      <ChartBox title="Workload per shift">
+        <BarChart data={shifts} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+          <CartesianGrid stroke={C.grid} vertical={false} />
+          <XAxis dataKey="day" tick={axis} interval="preserveStartEnd" />
+          <YAxis tick={axis} allowDecimals={false} />
+          <Tooltip />
+          <Legend wrapperStyle={{ fontSize: 10 }} />
+          <Bar dataKey="patients" name="Patients" fill={C.turquoise} radius={[3, 3, 0, 0]} />
+          <Bar dataKey="heavy" name="Heavy tasks" fill={C.teal} radius={[3, 3, 0, 0]} />
+          <Bar dataKey="overtime" name="Overtime (h)" fill={C.coral} radius={[3, 3, 0, 0]} />
+        </BarChart>
+      </ChartBox>
+      <ChartBox title="Patient requests answered on time (%)">
+        <LineChart data={shifts} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
+          <CartesianGrid stroke={C.grid} vertical={false} />
+          <XAxis dataKey="day" tick={axis} interval="preserveStartEnd" />
+          <YAxis tick={axis} domain={[0, 100]} />
+          <Tooltip formatter={(v) => `${v}%`} />
+          <Line type="monotone" dataKey="onTime" name="On time" stroke={C.teal} strokeWidth={2} dot={{ r: 2 }} connectNulls />
+        </LineChart>
+      </ChartBox>
+    </div>
+  );
+}
+
+/** Time in green, amber and red per shift: shown to the nurse only. */
+function WellbeingChart({ daily }: { daily: DailyRecord[] }) {
+  const data = daily.filter((d) => d.hours > 0).map((d) => ({
+    day: dayLabel(d.date),
+    green: Math.round(d.minutesGreen / 6) / 10,
+    amber: Math.round(d.minutesAmber / 6) / 10,
+    red: Math.round(d.minutesRed / 6) / 10,
+  }));
+  if (data.length < 2) return null;
+  return (
+    <ChartBox title="Hours in green, amber and red per shift">
+      <BarChart data={data} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+        <CartesianGrid stroke={C.grid} vertical={false} />
+        <XAxis dataKey="day" tick={axis} interval="preserveStartEnd" />
+        <YAxis tick={axis} />
+        <Tooltip formatter={(v) => `${v} h`} />
+        <Legend wrapperStyle={{ fontSize: 10 }} />
+        <Bar dataKey="green" name="Can help" stackId="a" fill={C.green} />
+        <Bar dataKey="amber" name="Busy" stackId="a" fill={C.amber} />
+        <Bar dataKey="red" name="Overloaded" stackId="a" fill={C.red} radius={[3, 3, 0, 0]} />
+      </BarChart>
+    </ChartBox>
+  );
 }
