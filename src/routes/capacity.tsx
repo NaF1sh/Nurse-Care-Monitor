@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertTriangle, CheckCircle2, ShieldCheck, ShieldPlus, Sparkles, UserPlus } from "lucide-react";
+import { AlertTriangle, CheckCircle2, PlayCircle, ShieldCheck, ShieldPlus, Sparkles, UserPlus } from "lucide-react";
+import { GuidedTour, tourRing } from "@/components/guided-tour";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
@@ -64,6 +65,7 @@ export function CapacityPage() {
   const [type, setType] = useState<(typeof REQUEST_TYPES)[number]["value"]>("admission");
   const [priority, setPriority] = useState<Priority>("urgent");
   const [sending, setSending] = useState<string | null>(null);
+  const [tourStep, setTourStep] = useState<number | null>(null);
 
   const team: NurseState[] = useMemo(() => {
     const base: NurseState[] = demo
@@ -119,6 +121,8 @@ export function CapacityPage() {
 
   return (
     <div className="space-y-6">
+      {tourStep !== null && <GuidedTour step={tourStep} onStep={setTourStep} onSelectWard={setWard} />}
+      <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h1 className="text-base font-semibold text-[#08242d]">Ward now</h1>
         <p className="mt-0.5 text-xs text-[#64766E]">
@@ -128,9 +132,11 @@ export function CapacityPage() {
           {demo ? "Demo shift with sample data." : "Live data. Workload is not recorded yet, so colours use stress only."}
         </p>
       </div>
+      <Button onClick={() => { setWard("ICU"); setTourStep(0); }} className="h-8 bg-[#005859] text-xs text-white hover:bg-[#1b3d36]"><PlayCircle className="mr-1.5 h-4 w-4" /> Show me how it works</Button>
+      </div>
 
       {/* Ward strain gauges */}
-      <section aria-label="Ward strain" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <section id="tour-wards" aria-label="Ward strain" className={cn(tourRing(tourStep, "tour-wards"), "grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5")}>
         {wards.map((w) => {
           const s = wardStrain(team, w);
           return (
@@ -172,7 +178,7 @@ export function CapacityPage() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Nurses on the ward */}
-        <section className="rounded-lg border border-[#E1E6E1] bg-white p-4 shadow-xs lg:col-span-7">
+        <section id="tour-nurses" className={cn("rounded-lg border border-[#E1E6E1] bg-white p-4 shadow-xs lg:col-span-7", tourRing(tourStep, "tour-nurses"))}>
           <h2 className="text-sm font-semibold text-[#08242d]">{activeWard}: nurses on shift</h2>
           <ul className="mt-3 divide-y divide-[#F0F3F1]">
             {wardTeam.length === 0 && <li className="py-3 text-xs italic text-[#8A9A92]">No nurses on duty in this ward.</li>}
@@ -210,7 +216,7 @@ export function CapacityPage() {
         </section>
 
         {/* Request help */}
-        <section className="rounded-lg border border-[#E1E6E1] bg-white p-4 shadow-xs lg:col-span-5">
+        <section id="tour-help" className={cn("rounded-lg border border-[#E1E6E1] bg-white p-4 shadow-xs lg:col-span-5", tourRing(tourStep, "tour-help"))}>
           <h2 className="flex items-center gap-1.5 text-sm font-semibold text-[#08242d]"><UserPlus className="h-4 w-4 text-[#005859]" /> Who can help?</h2>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <label className="text-[11px] font-medium text-[#64766E]">What is needed
