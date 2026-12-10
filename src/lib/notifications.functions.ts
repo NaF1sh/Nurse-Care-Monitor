@@ -106,7 +106,7 @@ export const sendNurseNotifications = createServerFn({ method: "POST" })
           _sender_id: context.userId,
         });
         if (!error && Array.isArray(targets))
-          messages.push(...buildPushMessages(id, targets as PushTarget[]));
+          messages.push(...buildPushMessages(id, targets as PushTarget[], data.category));
       }
       if (messages.length === 0) return result;
       const { delivered, dead } = await sendFcm(serviceAccount, messages);

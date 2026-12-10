@@ -50,8 +50,8 @@ class _SignInScreenState extends State<SignInScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(Icons.favorite_outline, size: 48, color: theme.colorScheme.primary),
-                  const SizedBox(height: 12),
+                  Center(child: Image.asset('assets/emblem.png', width: 96, height: 96)),
+                  const SizedBox(height: 16),
                   Text('NurseCare Monitor', textAlign: TextAlign.center, style: theme.textTheme.headlineSmall),
                   const SizedBox(height: 4),
                   Text('Sign in with your hospital account', textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),

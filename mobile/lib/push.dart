@@ -7,6 +7,7 @@ import 'dart:io' show Platform;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show Color;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import 'repository.dart';
@@ -30,7 +31,12 @@ class PushService {
   Stream<void> get received => _received.stream;
 
   static const _urgent = AndroidNotificationChannel('urgent', 'Urgent messages',
-      description: 'Urgent and critical messages from supervisors', importance: Importance.max);
+      description: 'Urgent and critical messages from supervisors',
+      importance: Importance.max,
+      enableVibration: true,
+      enableLights: true,
+      ledColor: _brand);
+  static const _brand = Color(0xFF005859);
   static const _default = AndroidNotificationChannel('default', 'Messages',
       description: 'Messages from supervisors', importance: Importance.defaultImportance);
 
@@ -43,7 +49,7 @@ class PushService {
     }
     available = true;
     await _local.initialize(
-      settings: const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')),
+      settings: const InitializationSettings(android: AndroidInitializationSettings('ic_stat_notify')),
       onDidReceiveNotificationResponse: (r) {
         if (r.payload != null) _opened.add(r.payload!);
       },
@@ -65,7 +71,14 @@ class PushService {
         body: n.body,
         notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(channel.id, channel.name,
-              importance: channel.importance, priority: urgent ? Priority.max : Priority.defaultPriority),
+              channelDescription: channel.description,
+              importance: channel.importance,
+              priority: urgent ? Priority.max : Priority.defaultPriority,
+              icon: 'ic_stat_notify',
+              color: _brand,
+              tag: id,
+              category: AndroidNotificationCategory.message,
+              styleInformation: BigTextStyleInformation(n.body ?? '')),
         ),
         payload: id,
       );

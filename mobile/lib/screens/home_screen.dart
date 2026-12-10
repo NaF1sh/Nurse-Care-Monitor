@@ -30,6 +30,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   String? _error;
   bool _loading = true;
   int _tab = 0;
+  int _unread = 0;
   final _inboxKey = GlobalKey<InboxScreenState>();
   StreamSubscription<String>? _openedSub;
 
@@ -130,9 +131,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           : NavigationBar(
               selectedIndex: _tab,
               onDestinationSelected: (i) => setState(() => _tab = i),
-              destinations: const [
-                NavigationDestination(icon: Icon(Icons.inbox_outlined), selectedIcon: Icon(Icons.inbox), label: 'Messages'),
-                NavigationDestination(icon: Icon(Icons.privacy_tip_outlined), selectedIcon: Icon(Icons.privacy_tip), label: 'Consent'),
+              destinations: [
+                NavigationDestination(
+                  icon: Badge(isLabelVisible: _unread > 0, label: Text('$_unread'), child: const Icon(Icons.inbox_outlined)),
+                  selectedIcon: Badge(isLabelVisible: _unread > 0, label: Text('$_unread'), child: const Icon(Icons.inbox)),
+                  label: 'Messages',
+                ),
+                const NavigationDestination(
+                    icon: Icon(Icons.privacy_tip_outlined), selectedIcon: Icon(Icons.privacy_tip), label: 'Consent'),
               ],
             ),
     );
@@ -172,7 +178,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return IndexedStack(
       index: _tab,
       children: [
-        InboxScreen(key: _inboxKey, repo: repo, membership: active, nurseId: nurseId),
+        InboxScreen(
+          key: _inboxKey,
+          repo: repo,
+          membership: active,
+          nurseId: nurseId,
+          onUnreadChanged: (c) {
+            if (mounted && c != _unread) setState(() => _unread = c);
+          },
+        ),
         ConsentScreen(repo: repo, nurseId: nurseId),
       ],
     );

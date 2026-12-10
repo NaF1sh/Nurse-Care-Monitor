@@ -8,8 +8,11 @@ import '../repository.dart';
 import 'notification_detail_screen.dart';
 
 class InboxScreen extends StatefulWidget {
-  const InboxScreen({super.key, required this.repo, required this.membership, required this.nurseId});
+  const InboxScreen(
+      {super.key, required this.repo, required this.membership, required this.nurseId, this.onUnreadChanged});
   final Repository repo;
+  /// Messages not yet opened or still waiting for a reply; drives the tab badge.
+  final ValueChanged<int>? onUnreadChanged;
   final Membership membership;
   final String nurseId;
 
@@ -48,6 +51,7 @@ class InboxScreenState extends State<InboxScreen> {
         _items = items;
         _error = null;
       });
+      widget.onUnreadChanged?.call(items.where((n) => n.readAt == null || n.awaitingResponse).length);
       final pending = _pendingOpen;
       if (pending != null) {
         _pendingOpen = null;
@@ -93,7 +97,14 @@ class InboxScreenState extends State<InboxScreen> {
             ),
           if (_error != null) ListTile(leading: const Icon(Icons.error_outline), title: Text(_error!)),
           if (items != null && items.isEmpty)
-            const Padding(padding: EdgeInsets.all(48), child: Center(child: Text('No messages yet.'))),
+            Padding(
+              padding: const EdgeInsets.all(48),
+              child: Column(children: [
+                Opacity(opacity: 0.5, child: Image.asset('assets/emblem.png', width: 72, height: 72)),
+                const SizedBox(height: 16),
+                const Text('No messages yet.'),
+              ]),
+            ),
           for (final n in items ?? const <NurseNotification>[]) _Tile(n: n, onTap: () => _open(n)),
         ],
       ),
@@ -117,8 +128,23 @@ class _Tile extends StatelessWidget {
         child: Icon(n.urgent ? Icons.priority_high : Icons.mail_outline,
             color: n.urgent ? scheme.onErrorContainer : scheme.onPrimaryContainer),
       ),
-      title: Text(n.subject, style: TextStyle(fontWeight: unread ? FontWeight.bold : FontWeight.normal)),
-      subtitle: Text(n.message, maxLines: 2, overflow: TextOverflow.ellipsis),
+      title: Row(children: [
+        if (unread)
+          Container(
+            width: 8,
+            height: 8,
+            margin: const EdgeInsets.only(right: 6),
+            decoration: BoxDecoration(color: scheme.primary, shape: BoxShape.circle),
+          ),
+        Expanded(
+          child: Text(n.subject,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontWeight: unread ? FontWeight.bold : FontWeight.normal)),
+        ),
+      ]),
+      subtitle: Text('${categoryLabels[n.category] ?? 'Message'} · ${n.message}',
+          maxLines: 2, overflow: TextOverflow.ellipsis),
       trailing: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.end,

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { generateKeyPairSync, createVerify } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { GENERIC_PUSH_BODY, buildPushMessages, chunk, isUnregisteredTokenError } from "@/lib/push";
+import { GENERIC_PUSH_BODY, buildPushMessages, chunk, isUnregisteredTokenError, pushTitle } from "@/lib/push";
 import { buildAssertion, parseServiceAccount } from "@/lib/fcm.server";
 import { validateSendInput, type SendNotificationsInput } from "@/lib/notifications.functions";
 
@@ -28,6 +28,15 @@ describe("FCM push payloads", () => {
       GENERIC_PUSH_BODY,
     ]);
     expect(Object.keys(normal?.data ?? {})).toEqual(["notification_id"]);
+    expect(normal?.android.notification).toMatchObject({ icon: "ic_stat_notify", tag: "n1" });
+  });
+  it("titles name the request kind and urgency, never the message", () => {
+    expect(pushTitle("check_in", "normal")).toBe("Check-in request");
+    expect(pushTitle("assistance", "urgent")).toBe("Urgent: Assistance requested");
+    expect(pushTitle("break_coverage", "critical")).toBe("Critical: Break coverage request");
+    expect(pushTitle(undefined, "normal")).toBe("New message from your supervisor");
+    const [m] = buildPushMessages("n2", [{ push_token: "t", priority: "urgent" }], "check_in");
+    expect(m?.notification.title).toBe("Urgent: Check-in request");
   });
   it("detects unregistered tokens and chunks batches", () => {
     expect(isUnregisteredTokenError(404, null)).toBe(true);
