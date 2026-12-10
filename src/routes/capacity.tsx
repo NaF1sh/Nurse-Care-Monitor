@@ -19,6 +19,7 @@ import {
 } from "@/lib/capacity";
 import { demoShift } from "@/lib/capacity-demo";
 import { useSimStress } from "@/lib/sim-bridge";
+import { useDemoBand, type DemoBandRow } from "@/lib/queries";
 import { sendNurseNotifications } from "@/lib/notifications.functions";
 import { useLatestPredictions, useNurses } from "@/lib/queries";
 import { isStale, useStore, WARDS } from "@/lib/store";
@@ -75,6 +76,7 @@ export function CapacityPage() {
   }, []);
 
   const sim = useSimStress();
+  const band = useDemoBand(demo);
   const team: NurseState[] = useMemo(() => {
     const base: NurseState[] = demo
       // Nurses running in Live simulation take their stress from the AI result.
@@ -150,6 +152,7 @@ export function CapacityPage() {
         <Button variant="outline" onClick={() => { setWard("ICU"); setTourStep(0); }} className="h-8 text-xs"><PlayCircle className="mr-1.5 h-4 w-4" /> Guided demo</Button>
       </div>
 
+      {demo && <BandStatus rows={band.data ?? []} now={now} />}
       <HospitalSummary team={team} wards={wards} now={now} />
 
       {/* Ward strain gauges */}
@@ -365,5 +368,27 @@ function HospitalSummary({ team, wards, now }: { team: NurseState[]; wards: stri
         </div>
       ))}
     </section>
+  );
+}
+
+/** Health of the always-on band simulation, so a stopped scheduler is obvious. */
+function BandStatus({ rows, now }: { rows: DemoBandRow[]; now: number }) {
+  if (rows.length === 0) return null;
+  const latest = Math.max(...rows.map((r) => Date.parse(r.updated_at)));
+  const lastResult = Math.max(0, ...rows.map((r) => (r.result_at ? Date.parse(r.result_at) : 0)));
+  const calibrating = rows.some((r) => r.phase === "calibrating");
+  const errors = rows.filter((r) => r.phase === "error").length;
+  const stale = !now || now - latest > 3 * 60_000;
+  const age = (t: number) => { const s = Math.max(0, Math.round((now - t) / 1000)); return s < 90 ? `${s} s ago` : `${Math.round(s / 60)} min ago`; };
+  const tone = stale || errors ? "border-[var(--lg-warn)] bg-[var(--lg-warnbg)] text-[var(--lg-warnt)]" : "border-[var(--lg-line)] bg-[var(--lg-surface)] text-[var(--lg-body)]";
+  return (
+    <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border px-3 py-2 text-xs", tone)}>
+      <span className={cn("h-2 w-2 rounded-full", stale ? "bg-[var(--lg-warn)]" : "animate-pulse bg-[var(--lg-ok)]")} />
+      <strong className="font-semibold">Band simulation:</strong>
+      {stale ? <span>paused · last update {now ? age(latest) : ""}</span> : calibrating ? <span>calibrating the AI model (first few minutes of a run)</span> : <span>running</span>}
+      {lastResult > 0 && <span className="text-[var(--lg-muted)]">· last AI result {now ? age(lastResult) : ""}</span>}
+      {errors > 0 && !stale && <span>· {errors} nurse{errors > 1 ? "s" : ""} waiting for the model</span>}
+      <span className="text-[var(--lg-faint)]">· 5 band-wearing nurses: Ayesha, Rahim, Fatema, Karim, Salma</span>
+    </div>
   );
 }

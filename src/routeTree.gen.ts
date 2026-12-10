@@ -29,6 +29,7 @@ import { Route as SimulationRouteImport } from './routes/simulation'
 import { Route as StaffRouteImport } from './routes/staff'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as WardsRouteImport } from './routes/wards'
+import { Route as ApiDemoBandTickRouteImport } from './routes/api/demo-band-tick'
 import { Route as NursesIndexRouteImport } from './routes/nurses.index'
 import { Route as NursesIdRouteImport } from './routes/nurses.$id'
 
@@ -132,6 +133,11 @@ const WardsRoute = WardsRouteImport.update({
   path: '/wards',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiDemoBandTickRoute = ApiDemoBandTickRouteImport.update({
+  id: '/api/demo-band-tick',
+  path: '/api/demo-band-tick',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const NursesIndexRoute = NursesIndexRouteImport.update({
   id: '/nurses/',
   path: '/nurses/',
@@ -164,6 +170,7 @@ export interface FileRoutesByFullPath {
   '/staff': typeof StaffRoute
   '/support': typeof SupportRoute
   '/wards': typeof WardsRoute
+  '/api/demo-band-tick': typeof ApiDemoBandTickRoute
   '/nurses/$id': typeof NursesIdRoute
   '/nurses/': typeof NursesIndexRoute
 }
@@ -188,6 +195,7 @@ export interface FileRoutesByTo {
   '/staff': typeof StaffRoute
   '/support': typeof SupportRoute
   '/wards': typeof WardsRoute
+  '/api/demo-band-tick': typeof ApiDemoBandTickRoute
   '/nurses/$id': typeof NursesIdRoute
   '/nurses': typeof NursesIndexRoute
 }
@@ -213,6 +221,7 @@ export interface FileRoutesById {
   '/staff': typeof StaffRoute
   '/support': typeof SupportRoute
   '/wards': typeof WardsRoute
+  '/api/demo-band-tick': typeof ApiDemoBandTickRoute
   '/nurses/$id': typeof NursesIdRoute
   '/nurses/': typeof NursesIndexRoute
 }
@@ -239,6 +248,7 @@ export interface FileRouteTypes {
     | '/staff'
     | '/support'
     | '/wards'
+    | '/api/demo-band-tick'
     | '/nurses/$id'
     | '/nurses/'
   fileRoutesByTo: FileRoutesByTo
@@ -263,6 +273,7 @@ export interface FileRouteTypes {
     | '/staff'
     | '/support'
     | '/wards'
+    | '/api/demo-band-tick'
     | '/nurses/$id'
     | '/nurses'
   id:
@@ -287,6 +298,7 @@ export interface FileRouteTypes {
     | '/staff'
     | '/support'
     | '/wards'
+    | '/api/demo-band-tick'
     | '/nurses/$id'
     | '/nurses/'
   fileRoutesById: FileRoutesById
@@ -312,6 +324,7 @@ export interface RootRouteChildren {
   StaffRoute: typeof StaffRoute
   SupportRoute: typeof SupportRoute
   WardsRoute: typeof WardsRoute
+  ApiDemoBandTickRoute: typeof ApiDemoBandTickRoute
   NursesIdRoute: typeof NursesIdRoute
   NursesIndexRoute: typeof NursesIndexRoute
 }
@@ -458,6 +471,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WardsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/demo-band-tick': {
+      id: '/api/demo-band-tick'
+      path: '/api/demo-band-tick'
+      fullPath: '/api/demo-band-tick'
+      preLoaderRoute: typeof ApiDemoBandTickRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/nurses/': {
       id: '/nurses/'
       path: '/nurses'
@@ -496,6 +516,7 @@ const rootRouteChildren: RootRouteChildren = {
   StaffRoute: StaffRoute,
   SupportRoute: SupportRoute,
   WardsRoute: WardsRoute,
+  ApiDemoBandTickRoute: ApiDemoBandTickRoute,
   NursesIdRoute: NursesIdRoute,
   NursesIndexRoute: NursesIndexRoute,
 }

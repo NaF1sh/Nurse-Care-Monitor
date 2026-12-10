@@ -353,3 +353,28 @@ export function useSentNotifications() {
   });
 }
 
+
+/** Always-on demo band simulation (fictional nurses, readable by anyone). Demo mode only. */
+export interface DemoBandRow {
+  code: string; name: string; ward: string;
+  phase: "idle" | "calibrating" | "prediction" | "error";
+  stress_level: "normal" | "moderate" | "high" | null;
+  result_at: string | null; calibration_status: string | null;
+  minutes_date: string | null; minutes_normal: number; minutes_moderate: number; minutes_high: number;
+  updated_at: string;
+}
+export function useDemoBand(enabled: boolean) {
+  return useQuery({
+    queryKey: ["demo-band-state"],
+    enabled,
+    refetchInterval: 15_000,
+    retry: false,
+    queryFn: async (): Promise<DemoBandRow[]> => {
+      const { data, error } = await (supabase as unknown as { from: (t: string) => { select: (c: string) => Promise<{ data: unknown; error: unknown }> } })
+        .from("demo_band_state")
+        .select("code, name, ward, phase, stress_level, result_at, calibration_status, minutes_date, minutes_normal, minutes_moderate, minutes_high, updated_at");
+      if (error) return []; // Table not created yet: behave as if the band simulation is off.
+      return (data ?? []) as DemoBandRow[];
+    },
+  });
+}

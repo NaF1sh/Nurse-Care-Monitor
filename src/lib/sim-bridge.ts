@@ -87,3 +87,32 @@ export function listenSimEvents() {
 }
 
 export function clearSimStress() { localStorage.removeItem(KEY); listeners.forEach((l) => l()); }
+
+// ---- Always-on server simulation (Supabase scheduler) ----------------------
+export type ServerBandRow = {
+  name: string; ward: string; stress_level: "normal" | "moderate" | "high" | null; result_at: string | null;
+  minutes_date: string | null; minutes_normal: number; minutes_moderate: number; minutes_high: number;
+};
+const serverSeen = new Map<string, string>();
+
+/** Merges server results into the shared map; alerts on level changes after the first load. */
+export function applyServerBand(rows: ServerBandRow[]) {
+  if (typeof window === "undefined" || rows.length === 0) return;
+  const all = { ...read() };
+  let changed = false;
+  for (const r of rows) {
+    if (!r.stress_level || !r.result_at) continue;
+    const at = Date.parse(r.result_at);
+    const local = all[r.name];
+    if (local && local.at >= at) continue; // A newer result from this browser's own simulation.
+    const seen = serverSeen.get(r.name);
+    if (seen !== undefined && seen !== r.stress_level) {
+      const a = alertFor(r.name.replace("Demo Nurse ", ""), r.ward, seen as SimStress["level"], r.stress_level);
+      if (a) pushAlert(a);
+    }
+    serverSeen.set(r.name, r.stress_level);
+    all[r.name] = { level: r.stress_level, ward: r.ward, at, date: r.minutes_date ?? new Date(at).toISOString().slice(0, 10), minutes: { normal: r.minutes_normal, moderate: r.minutes_moderate, high: r.minutes_high } };
+    changed = true;
+  }
+  if (changed) { localStorage.setItem(KEY, JSON.stringify(all)); listeners.forEach((l) => l()); }
+}
