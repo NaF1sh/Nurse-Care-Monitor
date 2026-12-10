@@ -47,6 +47,7 @@ interface NavItem {
 
 interface NavSection {
   title: string;
+  collapsible?: boolean;
   items: NavItem[];
 }
 
@@ -75,6 +76,8 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
   });
 
   const [isResizing, setIsResizing] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(() => typeof window !== "undefined" && localStorage.getItem("wecare-advanced-open") === "true");
+  const toggleAdvanced = () => setAdvancedOpen((v) => { localStorage.setItem("wecare-advanced-open", String(!v)); return !v; });
   const sidebarRef = useRef<HTMLElement>(null);
 
   const toggleCollapse = () => {
@@ -146,37 +149,34 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
 
   const sections: NavSection[] = [
     {
-      title: "WORKSPACE",
+      title: "MAIN",
       items: [
-        { to: "/", label: "Dashboard", icon: LayoutDashboard },
-        { to: "/capacity", label: "Ward capacity", icon: Activity },
+        { to: "/", label: "Ward now", icon: Activity },
+        { to: "/notifications", label: "Messages", icon: Bell, badge: unreadNotifs > 0 ? unreadNotifs : undefined },
+        { to: "/reports", label: "Reports", icon: ClipboardList },
         { to: "/nurses", label: "Nurses", icon: Users },
-        { to: "/predictions", label: "Predictions", icon: Sparkles },
-        { to: "/actions", label: "Manual actions", icon: ClipboardList },
-        { to: "/simulation", label: "Live simulation", icon: Gauge, badge: "DEMO" },
-        { to: "/notifications", label: "Notifications", icon: Bell, badge: unreadNotifs > 0 ? unreadNotifs : undefined },
-        { to: "/support", label: "Support workflow", icon: HeartHandshake, badge: pendingSupport > 0 ? pendingSupport : undefined, highlight: pendingSupport > 0 },
+        { to: "/settings", label: "Settings", icon: Settings },
       ],
     },
     {
-      title: "ORGANIZATION",
+      title: "ADVANCED",
+      collapsible: true,
       items: [
+        { to: "/dashboard", label: "Monitoring overview", icon: LayoutDashboard },
+        { to: "/predictions", label: "AI predictions", icon: Sparkles },
+        { to: "/simulation", label: "Live simulation", icon: Gauge, badge: "DEMO" },
+        { to: "/support", label: "Support requests", icon: HeartHandshake, badge: pendingSupport > 0 ? pendingSupport : undefined, highlight: pendingSupport > 0 },
+        { to: "/actions", label: "Manual actions", icon: ClipboardList },
         { to: "/wards", label: "Wards", icon: Building2 },
         { to: "/staff", label: "Staff directory", icon: UserCheck },
-        { to: "/reports", label: "Nurse reports", icon: ClipboardList },
         { to: "/analytics", label: "Analytics", icon: BarChart3 },
         { to: "/activity", label: "Activity history", icon: History },
-      ],
-    },
-    {
-      title: "SYSTEM",
-      items: [
         { to: "/ai-devices", label: "AI & devices", icon: Cpu },
-        { to: "/settings", label: "Settings", icon: Settings },
         { to: "/landing", label: "Public showcase", icon: ExternalLink },
       ],
     },
   ];
+  const inAdvanced = sections[1]!.items.some((i) => currentPath === i.to || currentPath.startsWith(i.to + "/"));
 
   return (
     <div className="wc-shell flex min-h-screen bg-[#F4F8F8] text-[#08242d] font-sans antialiased selection:bg-[#ccece7] selection:text-[#08242d]">
@@ -263,18 +263,25 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
             {sections.map((sec) => (
               <div key={sec.title}>
                 {!isCollapsed ? (
+                  sec.collapsible ? (
+                    <button type="button" onClick={toggleAdvanced} aria-expanded={advancedOpen || inAdvanced} className="flex w-full items-center justify-between px-2.5 pb-1 text-[10px] font-bold tracking-wider text-[#8A9A92] uppercase hover:text-[#005859]">
+                      <span>{sec.title}</span>
+                      <ChevronRight className={cn("h-3 w-3 transition-transform", (advancedOpen || inAdvanced) && "rotate-90")} />
+                    </button>
+                  ) : (
                   <div className="px-2.5 pb-1 text-[10px] font-bold tracking-wider text-[#8A9A92] uppercase truncate">
                     {sec.title}
                   </div>
+                  )
                 ) : (
                   <div className="my-1.5 mx-auto w-4 border-t border-[#E1E6E1]" />
                 )}
-                <nav className="space-y-0.5">
+                {(!sec.collapsible || advancedOpen || inAdvanced || isCollapsed) && <nav className="space-y-0.5">
                   {sec.items.map((item) => {
                     const Icon = item.icon;
                     const isActive =
                       item.to === "/"
-                        ? currentPath === "/" || currentPath === "/dashboard"
+                        ? currentPath === "/" || currentPath === "/capacity"
                         : currentPath === item.to || currentPath.startsWith(item.to + "/");
 
                     return (
@@ -322,7 +329,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
                       </Link>
                     );
                   })}
-                </nav>
+                </nav>}
               </div>
             ))}
           </div>

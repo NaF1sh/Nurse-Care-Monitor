@@ -23,25 +23,25 @@ import { isStale, useStore, WARDS } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/capacity")({
-  head: () => ({ meta: [{ title: "Ward capacity — NurseCare Monitor" }, { name: "description", content: "Capacity colours, fair task assignment and ward strain." }] }),
+  head: () => ({ meta: [{ title: "Ward now — NurseCare Monitor" }, { name: "description", content: "Capacity colours, fair task assignment and ward strain." }] }),
   component: () => (
-    <AppShell title="Ward capacity">
+    <AppShell title="Ward now">
       <CapacityPage />
     </AppShell>
   ),
 });
 
 const COLOUR: Record<CapacityColour, { label: string; dot: string; chip: string }> = {
-  green: { label: "Green", dot: "bg-[#2E9E6B]", chip: "bg-[#E6F4EC] text-[#1F7A50]" },
-  amber: { label: "Amber", dot: "bg-[#F7A936]", chip: "bg-[#FDF2DE] text-[#9A6410]" },
-  red: { label: "Red", dot: "bg-[#C24152]", chip: "bg-[#FDE8EA] text-[#A3283A]" },
+  green: { label: "Can help", dot: "bg-[#2E9E6B]", chip: "bg-[#E6F4EC] text-[#1F7A50]" },
+  amber: { label: "Busy", dot: "bg-[#F7A936]", chip: "bg-[#FDF2DE] text-[#9A6410]" },
+  red: { label: "Overloaded", dot: "bg-[#C24152]", chip: "bg-[#FDE8EA] text-[#A3283A]" },
   unknown: { label: "No data", dot: "bg-[#B5C0BB]", chip: "bg-[#EEF1EF] text-[#64766E]" },
 };
 const STRAIN: Record<StrainLevel, { label: string; bar: string; text: string }> = {
   calm: { label: "Calm", bar: "bg-[#2E9E6B]", text: "text-[#1F7A50]" },
   busy: { label: "Busy", bar: "bg-[#F7A936]", text: "text-[#9A6410]" },
-  strained: { label: "Strained", bar: "bg-[#FE7452]", text: "text-[#B4472A]" },
-  critical: { label: "Critical", bar: "bg-[#C24152]", text: "text-[#A3283A]" },
+  strained: { label: "Needs attention", bar: "bg-[#FE7452]", text: "text-[#B4472A]" },
+  critical: { label: "Needs help now", bar: "bg-[#C24152]", text: "text-[#A3283A]" },
 };
 const REQUEST_TYPES = [
   { value: "admission", label: "New admission", heavy: true },
@@ -50,7 +50,7 @@ const REQUEST_TYPES = [
   { value: "break", label: "Cover a break", heavy: false },
 ] as const;
 
-function CapacityPage() {
+export function CapacityPage() {
   const { isDemoMode, user, org, addNotification } = useStore();
   const demo = Boolean(isDemoMode || user?.isDemo);
   const liveWorkspace = !demo && org.status === "ready";
@@ -88,7 +88,7 @@ function CapacityPage() {
 
   const protect = (id: string) => {
     setOverrides((o) => ({ ...o, [id]: { ...o[id], protectedUntil: startRecoveryBuffer(), readyOverride: false } }));
-    toast.success("Recovery buffer started", { description: "No urgent or heavy requests for 30 minutes unless she taps \"I'm ready\"." });
+    toast.success("30 minutes of rest started", { description: "She won't be asked for urgent or heavy work unless she says she is ready." });
   };
   const ready = (id: string) => setOverrides((o) => ({ ...o, [id]: { ...o[id], readyOverride: true } }));
 
@@ -120,12 +120,12 @@ function CapacityPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-base font-semibold text-[#08242d]">Ward capacity</h1>
+        <h1 className="text-base font-semibold text-[#08242d]">Ward now</h1>
         <p className="mt-0.5 text-xs text-[#64766E]">
-          Capacity combines each nurse's stress estimate with her workload. Managers see the colour and reasons only, never health data. The charge nurse always decides.
+          Who can take more work right now, and who needs a break. Colours come from stress and workload; you never see health data.
         </p>
         <p className="mt-1 text-[11px] text-[#8A9A92]">
-          {demo ? "Demonstration shift with sample workload. Not live data." : "Live estimates. Workload is not recorded yet, so colours are based on stress only."}
+          {demo ? "Demo shift with sample data." : "Live data. Workload is not recorded yet, so colours use stress only."}
         </p>
       </div>
 
@@ -165,7 +165,7 @@ function CapacityPage() {
         return (
           <div className={cn("flex items-start gap-2 rounded-lg border p-3 text-xs", s.level === "critical" ? "border-[#C24152]/40 bg-[#FDE8EA]/60 text-[#A3283A]" : "border-[#FE7452]/40 bg-[#FFF0EB] text-[#B4472A]")}>
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span><strong>{activeWard} ward strain alert:</strong> {s.message}</span>
+            <span><strong>{activeWard}: {s.level === "critical" ? "nobody can take more work." : "getting overloaded."}</strong> {s.level === "critical" ? "Ask the nursing supervisor for a float nurse." : "Avoid giving new patients to overloaded nurses."}</span>
           </div>
         );
       })()}
@@ -173,7 +173,7 @@ function CapacityPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Nurses on the ward */}
         <section className="rounded-lg border border-[#E1E6E1] bg-white p-4 shadow-xs lg:col-span-7">
-          <h2 className="text-sm font-semibold text-[#08242d]">{activeWard}: nurses on duty</h2>
+          <h2 className="text-sm font-semibold text-[#08242d]">{activeWard}: nurses on shift</h2>
           <ul className="mt-3 divide-y divide-[#F0F3F1]">
             {wardTeam.length === 0 && <li className="py-3 text-xs italic text-[#8A9A92]">No nurses on duty in this ward.</li>}
             {wardTeam
@@ -188,20 +188,19 @@ function CapacityPage() {
                         <span className={cn("inline-block h-2.5 w-2.5 rounded-full", COLOUR[c.colour].dot)} aria-hidden />
                         <span className="text-sm font-medium text-[#08242d]">{n.name}</span>
                         <span className={cn("rounded px-1.5 py-0.5 text-[11px] font-semibold", COLOUR[c.colour].chip)}>
-                          {COLOUR[c.colour].label}{c.colour !== "unknown" && ` · ${c.score}`}
+                          {COLOUR[c.colour].label}
                         </span>
-                        {prot && <span className="flex items-center gap-1 rounded bg-[#E7F1F6] px-1.5 py-0.5 text-[11px] font-medium text-[#2D6A8A]"><ShieldCheck className="h-3 w-3" /> Recovery buffer</span>}
+                        {prot && <span className="flex items-center gap-1 rounded bg-[#E7F1F6] px-1.5 py-0.5 text-[11px] font-medium text-[#2D6A8A]"><ShieldCheck className="h-3 w-3" /> Resting</span>}
                       </div>
                       <p className="mt-0.5 text-[11px] text-[#64766E]">
-                        {c.reasons.length ? c.reasons.join(" · ") : "Light load, calm"}
-                        {c.basis === "stress_only" && " · stress-only estimate"}
+                        {c.reasons.length ? c.reasons.slice(0, 2).map(plainReason).join(" · ") : "Calm, light load"}
                       </p>
                     </div>
                     {demo && (
                       prot ? (
-                        <Button size="sm" variant="outline" className="h-7 shrink-0 text-[11px]" onClick={() => ready(n.id)}>Simulate "I'm ready"</Button>
+                        <Button size="sm" variant="outline" className="h-7 shrink-0 text-[11px]" onClick={() => ready(n.id)}>Nurse is ready</Button>
                       ) : c.colour === "red" || c.colour === "amber" ? (
-                        <Button size="sm" variant="outline" className="h-7 shrink-0 text-[11px]" onClick={() => protect(n.id)}><ShieldPlus className="mr-1 h-3.5 w-3.5" /> Protect 30 min</Button>
+                        <Button size="sm" variant="outline" className="h-7 shrink-0 text-[11px]" onClick={() => protect(n.id)}><ShieldPlus className="mr-1 h-3.5 w-3.5" /> Give 30 min rest</Button>
                       ) : null
                     )}
                   </li>
@@ -212,14 +211,14 @@ function CapacityPage() {
 
         {/* Request help */}
         <section className="rounded-lg border border-[#E1E6E1] bg-white p-4 shadow-xs lg:col-span-5">
-          <h2 className="flex items-center gap-1.5 text-sm font-semibold text-[#08242d]"><UserPlus className="h-4 w-4 text-[#005859]" /> Who should take it?</h2>
+          <h2 className="flex items-center gap-1.5 text-sm font-semibold text-[#08242d]"><UserPlus className="h-4 w-4 text-[#005859]" /> Who can help?</h2>
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <label className="text-[11px] font-medium text-[#64766E]">Request
+            <label className="text-[11px] font-medium text-[#64766E]">What is needed
               <select className="mt-1 h-8 w-full rounded-md border border-[#E1E6E1] bg-white px-2 text-xs text-[#08242d]" value={type} onChange={(e) => setType(e.target.value as typeof type)}>
                 {REQUEST_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
               </select>
             </label>
-            <label className="text-[11px] font-medium text-[#64766E]">Priority
+            <label className="text-[11px] font-medium text-[#64766E]">How urgent
               <select className="mt-1 h-8 w-full rounded-md border border-[#E1E6E1] bg-white px-2 text-xs text-[#08242d]" value={priority} onChange={(e) => setPriority(e.target.value as Priority)}>
                 <option value="urgent">Urgent</option>
                 <option value="routine">Routine</option>
@@ -235,7 +234,7 @@ function CapacityPage() {
             <>
             {wardStrain(team, activeWard).level === "critical" && (
               <p className="mt-4 rounded-md bg-[#FDE8EA]/60 p-2 text-[11px] text-[#A3283A]">
-                Nobody on {activeWard} is green. The best option is shown, but also alert the nursing supervisor for a float nurse.
+                Nobody on {activeWard} is free. This is the best option, but also ask the nursing supervisor for a float nurse.
               </p>
             )}
             <ol className="mt-4 space-y-2">
@@ -246,9 +245,9 @@ function CapacityPage() {
                       <div className="flex items-center gap-1.5 text-sm font-medium text-[#08242d]">
                         {i === 0 && <Sparkles className="h-3.5 w-3.5 text-[#005859]" />}
                         {r.nurse.name}
-                        {i === 0 && <span className="rounded bg-[#005859] px-1.5 py-0.5 text-[10px] font-semibold text-white">Recommended</span>}
+                        {i === 0 && <span className="rounded bg-[#005859] px-1.5 py-0.5 text-[10px] font-semibold text-white">Best choice</span>}
                       </div>
-                      <p className="mt-0.5 text-[11px] text-[#64766E]">{r.why}</p>
+                      <p className="mt-0.5 text-[11px] text-[#64766E]">{plainWhy(r)}</p>
                     </div>
                     <Button size="sm" disabled={sending === r.nurse.id} onClick={() => void assign(r.nurse)} className="h-7 shrink-0 bg-[#005859] text-[11px] text-white hover:bg-[#1b3d36]">
                       {sending === r.nurse.id ? "Sending…" : "Send"}
@@ -262,19 +261,44 @@ function CapacityPage() {
 
           {result.excluded.length > 0 && (
             <div className="mt-4">
-              <p className="text-[11px] font-medium text-[#64766E]">Not suggested</p>
+              <p className="text-[11px] font-medium text-[#64766E]">Not asked</p>
               <ul className="mt-1 space-y-0.5">
                 {result.excluded.map((e) => (
-                  <li key={e.nurse.id} className="text-[11px] text-[#8A9A92]">{e.nurse.name}: {e.reason}</li>
+                  <li key={e.nurse.id} className="text-[11px] text-[#8A9A92]">{e.nurse.name}: {plainExclusion(e.reason)}</li>
                 ))}
               </ul>
             </div>
           )}
           <p className="mt-4 flex items-start gap-1.5 text-[11px] text-[#8A9A92]">
-            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Ranked by capacity, fairness (heavy work already taken today) and stress trend. Red nurses and nurses in a recovery buffer are not asked for urgent or heavy work.
+            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" /> We pick the nurse with the most room who has done the least heavy work today. Overloaded or resting nurses are not asked. You decide.
           </p>
         </section>
       </div>
     </div>
   );
+}
+
+/** Short, plain wording for the reasons the algorithm gives. */
+function plainReason(r: string) {
+  return r
+    .replace("Elevated stress estimate", "Very stressed")
+    .replace("Moderate stress estimate", "Stressed")
+    .replace("Stress rising", "Getting worse")
+    .replace(/ \(\d+ high-acuity\)/, "")
+    .replace(/(\d+) hours on shift/, "$1 h on shift");
+}
+
+function plainWhy(r: { capacity: { colour: CapacityColour; basis: string }; nurse: NurseState; why: string }) {
+  const parts = [r.capacity.colour === "green" ? "Has room" : "Busy, but the best available"];
+  if (r.why.includes("fewer heavy tasks")) parts.push("done less heavy work today");
+  if (r.why.includes("more heavy work")) parts.push("already did a lot of heavy work");
+  if (r.why.includes("stress easing")) parts.push("calming down");
+  return parts.join(" · ");
+}
+
+function plainExclusion(reason: string) {
+  if (reason.startsWith("No capacity")) return "overloaded";
+  if (reason === "Recovery buffer") return "resting";
+  if (reason === "No current estimate") return "no data";
+  return reason.toLowerCase();
 }
