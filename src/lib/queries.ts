@@ -378,3 +378,22 @@ export function useDemoBand(enabled: boolean) {
     },
   });
 }
+
+export interface DemoBandPoint { code: string; at: string; phase: "calibrating" | "prediction"; stress_level: "normal" | "moderate" | "high" | null; high_stress_probability: number | null; model_state?: string | null; avg_hr: number | null; avg_eda: number | null; avg_temp: number | null }
+/** Last `minutes` of the always-on demo band history (fictional nurses). */
+export function useDemoBandHistory(enabled: boolean, minutes = 90) {
+  return useQuery({
+    queryKey: ["demo-band-history", minutes],
+    enabled,
+    refetchInterval: 20_000,
+    retry: false,
+    queryFn: async (): Promise<DemoBandPoint[] | null> => {
+      const since = new Date(Date.now() - minutes * 60_000).toISOString();
+      const q = (supabase as unknown as { from: (t: string) => { select: (c: string) => { gte: (c: string, v: string) => { order: (c: string, o: { ascending: boolean }) => Promise<{ data: unknown; error: unknown }> } } } })
+        .from("demo_band_history").select("*").gte("at", since).order("at", { ascending: true });
+      const { data, error } = await q;
+      if (error) return null; // History table not created yet.
+      return (data ?? []) as DemoBandPoint[];
+    },
+  });
+}
