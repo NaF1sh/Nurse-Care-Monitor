@@ -6,6 +6,7 @@ import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { computeCapacity } from "@/lib/capacity";
 import { demoShift } from "@/lib/capacity-demo";
+import { useSimStress } from "@/lib/sim-bridge";
 import { buildReport, demoRecords, presetRange, type DailyRecord, type NurseReport, type ReportRange } from "@/lib/nurse-report";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -56,7 +57,18 @@ function DemoReports({ viewerName }: { viewerName: string }) {
     const n = shift.find((x) => x.id === id)!;
     return Math.min(0.95, Math.max(0.15, (100 - computeCapacity(n).score) / 100));
   };
-  const records = useMemo(() => demoRecords(nurse.id, loadOf(nurse.id)), [nurse.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sim = useSimStress();
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const simToday = sim[nurse.name]?.date === todayIso ? sim[nurse.name] : undefined;
+  const baseRecords = useMemo(() => demoRecords(nurse.id, loadOf(nurse.id)), [nurse.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Today's band time from Live simulation, added as its own day.
+  const records = useMemo(() => {
+    if (!simToday) return baseRecords;
+    const m = simToday.minutes;
+    const total = m.normal + m.moderate + m.high;
+    if (total < 0.5) return baseRecords;
+    return [...baseRecords, { date: todayIso, hours: Math.max(0.1, Math.round((total / 60) * 10) / 10), overtimeHours: 0, patients: 0, highAcuityPatients: 0, tasksDone: 0, heavyTasks: 0, helpAccepted: 0, helpDeclined: 0, requestsOnTime: 0, requestsLate: 0, missedRounds: 0, patientThumbsUp: 0, patientThumbsDown: 0, minutesGreen: Math.round(m.normal), minutesAmber: Math.round(m.moderate), minutesRed: Math.round(m.high), missedBreaks: 0, timesProtected: 0, sosEvents: 0 }];
+  }, [baseRecords, simToday, todayIso]);
 
   const make = (kind: NurseReport["kind"], range: ReportRange, by: string, at: number) => {
     const wardHeavy = wardNurses.map((n) => {
@@ -64,7 +76,9 @@ function DemoReports({ viewerName }: { viewerName: string }) {
       return recs.length ? recs.reduce((s, d) => s + d.heavyTasks, 0) / recs.length : 0;
     });
     const avg = wardHeavy.length ? wardHeavy.reduce((a, b) => a + b, 0) / wardHeavy.length : null;
-    return buildReport({ nurseName: nurse.name, ward: nurse.ward, records, wardHeavyPerShift: avg, range, kind, generatedBy: by, consentToShareFlag: consent[nurse.id] ?? false, now: at });
+    // With band data from today, reports run up to today.
+    const r2 = records !== baseRecords && range.to < todayIso ? { ...range, to: todayIso } : range;
+    return buildReport({ nurseName: nurse.name, ward: nurse.ward, records, wardHeavyPerShift: avg, range: r2, kind, generatedBy: by, consentToShareFlag: consent[nurse.id] ?? false, now: at });
   };
 
   const auto = [
@@ -89,6 +103,9 @@ function DemoReports({ viewerName }: { viewerName: string }) {
         <h1 className="text-base font-semibold text-[var(--lg-ink)]">Nurse reports</h1>
         <p className="mt-0.5 text-xs text-[var(--lg-muted)]">Generated automatically every week and month, or on demand for any period. Managers see workload and duty; wellbeing stays with the nurse.</p>
         <p className="mt-1 text-[11px] text-[var(--lg-faint)]">Demonstration data for fictional nurses. Not live records.</p>
+        {records !== baseRecords && simToday && (
+          <p className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-[var(--lg-teal)] bg-[var(--lg-tealbg)] px-2 py-1 text-xs text-[var(--lg-teal)]"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--lg-teal)]" />Today includes {Math.round(simToday.minutes.normal + simToday.minutes.moderate + simToday.minutes.high)} min of band readings for {nurse.name} from Live simulation.</p>
+        )}
       </div>
 
       <div className="nc-noprint grid grid-cols-1 gap-4 lg:grid-cols-12">

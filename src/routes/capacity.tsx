@@ -18,6 +18,7 @@ import {
   type StrainLevel,
 } from "@/lib/capacity";
 import { demoShift } from "@/lib/capacity-demo";
+import { useSimStress } from "@/lib/sim-bridge";
 import { sendNurseNotifications } from "@/lib/notifications.functions";
 import { useLatestPredictions, useNurses } from "@/lib/queries";
 import { isStale, useStore, WARDS } from "@/lib/store";
@@ -73,9 +74,17 @@ export function CapacityPage() {
     return () => clearInterval(t);
   }, []);
 
+  const sim = useSimStress();
   const team: NurseState[] = useMemo(() => {
     const base: NurseState[] = demo
-      ? demoShift()
+      // Nurses running in Live simulation take their stress from the AI result.
+      ? demoShift().map((n) => {
+          const r = sim[n.name];
+          if (!r) return n;
+          const order = { normal: 0, moderate: 1, high: 2 } as const;
+          const trend = order[r.level] > order[n.stress === "unknown" ? "normal" : n.stress] ? "rising" : order[r.level] < order[n.stress === "unknown" ? "normal" : n.stress] ? "falling" : n.trend;
+          return { ...n, stress: r.level, trend };
+        })
       : (nursesQ.data ?? []).filter((n) => n.is_active).map((n) => {
           const p = predsQ.data?.get(n.id);
           const fresh = p && p.api_status === "ok" && !isStale(p.created_at);
@@ -83,7 +92,7 @@ export function CapacityPage() {
           return { id: n.id, name: n.full_name, ward: n.ward ?? "Unassigned", onDuty: true, stress: fresh ? p.stress_level : "unknown", trend: "unknown" };
         });
     return base.map((n) => ({ ...n, ...overrides[n.id] }));
-  }, [demo, nursesQ.data, predsQ.data, overrides]);
+  }, [demo, nursesQ.data, predsQ.data, overrides, sim]);
 
   const wards = useMemo(() => {
     const present = new Set(team.map((n) => n.ward));
@@ -208,6 +217,7 @@ export function CapacityPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <span className={cn("inline-block h-2.5 w-2.5 rounded-full", COLOUR[c.colour].dot)} aria-hidden />
                         <span className="text-sm font-medium text-[var(--lg-ink)]">{n.name}</span>
+                        {demo && sim[n.name] && <span title="Stress from the AI model in Live simulation" className="flex items-center gap-1 rounded border border-[var(--lg-teal)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--lg-teal)]"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--lg-teal)]" />Live band</span>}
                         <span className={cn("rounded px-1.5 py-0.5 text-[11px] font-semibold", COLOUR[c.colour].chip)}>
                           {COLOUR[c.colour].label}
                         </span>
@@ -312,7 +322,7 @@ function plainReason(r: string) {
 }
 
 function plainWhy(r: { capacity: { colour: CapacityColour; basis: string }; nurse: NurseState; why: string }) {
-  const parts = [r.capacity.colour === "green" ? "Has room" : "Busy, but the best available"];
+  const parts = [r.capacity.colour === "green" ? "Has room" : "Limited, but the best available"];
   if (r.why.includes("fewer heavy tasks")) parts.push("done less heavy work today");
   if (r.why.includes("more heavy work")) parts.push("already did a lot of heavy work");
   if (r.why.includes("stress easing")) parts.push("calming down");

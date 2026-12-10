@@ -3,6 +3,7 @@ import { AlertTriangle, BellRing, CheckCircle2, Info, Siren, Volume2, VolumeX, X
 import { useEffect } from "react";
 import { dismissToast, loadMuted, setMuted, startDemoAlerts, stopDemoAlerts, useMuted, useToasts, type AlertLevel } from "@/lib/live-alerts";
 import { cn } from "@/lib/utils";
+import { listenSimEvents } from "@/lib/sim-bridge";
 
 export const LEVEL_STYLE: Record<AlertLevel, { box: string; icon: typeof Info; label: string }> = {
   urgent: { box: "border-[var(--lg-bad)] bg-[var(--lg-badbg)] text-[var(--lg-badt)]", icon: Siren, label: "Urgent" },
@@ -14,7 +15,7 @@ export const LEVEL_STYLE: Record<AlertLevel, { box: string; icon: typeof Info; l
 /** Pop-up alerts in the corner of every page. Mounted once by AppShell. */
 export function LiveAlertToasts({ demo }: { demo: boolean }) {
   const toasts = useToasts();
-  useEffect(() => { loadMuted(); }, []);
+  useEffect(() => { loadMuted(); return listenSimEvents(); }, []);
   useEffect(() => { if (demo) startDemoAlerts(); else stopDemoAlerts(); }, [demo]);
   return (
     <div aria-live="polite" className="pointer-events-none fixed right-4 bottom-4 z-[80] flex w-[340px] max-w-[calc(100vw-2rem)] flex-col gap-2">
