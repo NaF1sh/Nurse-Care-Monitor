@@ -55,7 +55,7 @@ const DEVICE_FLEET = [
   { id: "DEV-W4-02", model: "Samsung Galaxy Watch4", nurse: "Demo Nurse Rahim", ward: "Emergency", battery: 76, status: "online", mode: "4 Hz Stream" },
   { id: "DEV-W4-03", model: "Samsung Galaxy Watch4", nurse: "Demo Nurse Fatema", ward: "Pediatrics", battery: 92, status: "online", mode: "4 Hz Stream" },
   { id: "DEV-W4-04", model: "Samsung Galaxy Watch4", nurse: "Demo Nurse Karim", ward: "Surgery", battery: 68, status: "online", mode: "4 Hz Stream" },
-  { id: "DEV-W4-05", model: "Samsung Galaxy Watch4", nurse: "Demo Nurse Salma", ward: "General", battery: 0, status: "offline", mode: "Dataset Replay" },
+  { id: "DEV-W4-05", model: "Samsung Galaxy Watch4", nurse: "Demo Nurse Salma", ward: "General", battery: 58, status: "online", mode: "4 Hz Stream" },
 ];
 
 const KAGGLE_MODEL_URL = "https://www.kaggle.com/models/syedazmulhasansabbir/nurse-stress-detector";

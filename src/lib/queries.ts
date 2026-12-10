@@ -38,7 +38,7 @@ export const FALLBACK_PREDICTIONS: Prediction[] = [
   { id: "pred-002", nurse_id: "nurse-002", stress_level: "normal", confidence: 0.94, model_version: "v1.2-classical", api_status: "ok", created_at: new Date(Date.now() - 2 * 60 * 1000).toISOString() },
   { id: "pred-003", nurse_id: "nurse-003", stress_level: "normal", confidence: 0.91, model_version: "v1.2-classical", api_status: "ok", created_at: new Date(Date.now() - 7 * 60 * 1000).toISOString() },
   { id: "pred-004", nurse_id: "nurse-004", stress_level: "moderate", confidence: 0.78, model_version: "v1.2-classical", api_status: "ok", created_at: new Date(Date.now() - 11 * 60 * 1000).toISOString() },
-  { id: "pred-005", nurse_id: "nurse-005", stress_level: "unknown", confidence: null, model_version: "v1.2-classical", api_status: "offline", created_at: new Date(Date.now() - 45 * 60 * 1000).toISOString() },
+  { id: "pred-005", nurse_id: "nurse-005", stress_level: "normal", confidence: 0.88, model_version: "v1.2-classical", api_status: "ok", created_at: new Date(Date.now() - 9 * 60 * 1000).toISOString() },
 ];
 
 const DEMO_SUPERVISORS = [
