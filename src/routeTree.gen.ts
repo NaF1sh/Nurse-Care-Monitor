@@ -14,10 +14,12 @@ import { Route as ActionsRouteImport } from './routes/actions'
 import { Route as ActivityRouteImport } from './routes/activity'
 import { Route as AiDevicesRouteImport } from './routes/ai-devices'
 import { Route as AnalyticsRouteImport } from './routes/analytics'
+import { Route as CapacityRouteImport } from './routes/capacity'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as LandingRouteImport } from './routes/landing'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as PredictionsRouteImport } from './routes/predictions'
+import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SimulationRouteImport } from './routes/simulation'
@@ -52,6 +54,11 @@ const AnalyticsRoute = AnalyticsRouteImport.update({
   path: '/analytics',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CapacityRoute = CapacityRouteImport.update({
+  id: '/capacity',
+  path: '/capacity',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DashboardRoute = DashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -70,6 +77,11 @@ const NotificationsRoute = NotificationsRouteImport.update({
 const PredictionsRoute = PredictionsRouteImport.update({
   id: '/predictions',
   path: '/predictions',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReportsRoute = ReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -119,10 +131,12 @@ export interface FileRoutesByFullPath {
   '/activity': typeof ActivityRoute
   '/ai-devices': typeof AiDevicesRoute
   '/analytics': typeof AnalyticsRoute
+  '/capacity': typeof CapacityRoute
   '/dashboard': typeof DashboardRoute
   '/landing': typeof LandingRoute
   '/notifications': typeof NotificationsRoute
   '/predictions': typeof PredictionsRoute
+  '/reports': typeof ReportsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
   '/simulation': typeof SimulationRoute
@@ -138,10 +152,12 @@ export interface FileRoutesByTo {
   '/activity': typeof ActivityRoute
   '/ai-devices': typeof AiDevicesRoute
   '/analytics': typeof AnalyticsRoute
+  '/capacity': typeof CapacityRoute
   '/dashboard': typeof DashboardRoute
   '/landing': typeof LandingRoute
   '/notifications': typeof NotificationsRoute
   '/predictions': typeof PredictionsRoute
+  '/reports': typeof ReportsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
   '/simulation': typeof SimulationRoute
@@ -158,10 +174,12 @@ export interface FileRoutesById {
   '/activity': typeof ActivityRoute
   '/ai-devices': typeof AiDevicesRoute
   '/analytics': typeof AnalyticsRoute
+  '/capacity': typeof CapacityRoute
   '/dashboard': typeof DashboardRoute
   '/landing': typeof LandingRoute
   '/notifications': typeof NotificationsRoute
   '/predictions': typeof PredictionsRoute
+  '/reports': typeof ReportsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
   '/simulation': typeof SimulationRoute
@@ -179,10 +197,12 @@ export interface FileRouteTypes {
     | '/activity'
     | '/ai-devices'
     | '/analytics'
+    | '/capacity'
     | '/dashboard'
     | '/landing'
     | '/notifications'
     | '/predictions'
+    | '/reports'
     | '/reset-password'
     | '/settings'
     | '/simulation'
@@ -198,10 +218,12 @@ export interface FileRouteTypes {
     | '/activity'
     | '/ai-devices'
     | '/analytics'
+    | '/capacity'
     | '/dashboard'
     | '/landing'
     | '/notifications'
     | '/predictions'
+    | '/reports'
     | '/reset-password'
     | '/settings'
     | '/simulation'
@@ -217,10 +239,12 @@ export interface FileRouteTypes {
     | '/activity'
     | '/ai-devices'
     | '/analytics'
+    | '/capacity'
     | '/dashboard'
     | '/landing'
     | '/notifications'
     | '/predictions'
+    | '/reports'
     | '/reset-password'
     | '/settings'
     | '/simulation'
@@ -237,10 +261,12 @@ export interface RootRouteChildren {
   ActivityRoute: typeof ActivityRoute
   AiDevicesRoute: typeof AiDevicesRoute
   AnalyticsRoute: typeof AnalyticsRoute
+  CapacityRoute: typeof CapacityRoute
   DashboardRoute: typeof DashboardRoute
   LandingRoute: typeof LandingRoute
   NotificationsRoute: typeof NotificationsRoute
   PredictionsRoute: typeof PredictionsRoute
+  ReportsRoute: typeof ReportsRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SettingsRoute: typeof SettingsRoute
   SimulationRoute: typeof SimulationRoute
@@ -288,6 +314,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AnalyticsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/capacity': {
+      id: '/capacity'
+      path: '/capacity'
+      fullPath: '/capacity'
+      preLoaderRoute: typeof CapacityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/dashboard': {
       id: '/dashboard'
       path: '/dashboard'
@@ -314,6 +347,13 @@ declare module '@tanstack/react-router' {
       path: '/predictions'
       fullPath: '/predictions'
       preLoaderRoute: typeof PredictionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reports': {
+      id: '/reports'
+      path: '/reports'
+      fullPath: '/reports'
+      preLoaderRoute: typeof ReportsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -381,10 +421,12 @@ const rootRouteChildren: RootRouteChildren = {
   ActivityRoute: ActivityRoute,
   AiDevicesRoute: AiDevicesRoute,
   AnalyticsRoute: AnalyticsRoute,
+  CapacityRoute: CapacityRoute,
   DashboardRoute: DashboardRoute,
   LandingRoute: LandingRoute,
   NotificationsRoute: NotificationsRoute,
   PredictionsRoute: PredictionsRoute,
+  ReportsRoute: ReportsRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SettingsRoute: SettingsRoute,
   SimulationRoute: SimulationRoute,
