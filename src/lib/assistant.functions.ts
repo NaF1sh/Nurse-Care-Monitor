@@ -1,0 +1,115 @@
+// Ask NurseCare: a chatbot on Google Gemini (free tier) that answers using the same read-only,
+// demo-only tools as the MCP server. The Gemini key stays on the server (GEMINI_API_KEY); the
+// browser only sends the conversation text. Never send real hospital data through this.
+import { createServerFn } from "@tanstack/react-start";
+import { getBandHistory, getWardStatus, listNurses, recommendNurse, NEEDS, type Need, type ToolConfig } from "./nurse-tools";
+
+export interface ChatTurn { role: "user" | "assistant"; text: string }
+export type ChatReply =
+  | { ok: true; text: string; tools: string[] }
+  | { ok: false; reason: "not_configured" | "rate_limited" | "model_error"; text: string };
+
+const MAX_TURNS = 12;
+const MAX_CHARS = 1000;
+const MAX_TOOL_ROUNDS = 4;
+
+const SYSTEM = `You are "Ask NurseCare", the assistant inside NurseCare Monitor, a hospital staff-capacity dashboard.
+Answer questions about wards and nurses using the tools. Always call a tool for live facts; never invent nurses, numbers or states.
+Status words: Available, Limited, At capacity. Ward strain: Stable, Elevated, High, Critical.
+Stress levels come from an AI model on simulated band readings (states NORMAL, ALERT = early warning, HIGH_STRESS). Never call them a medical diagnosis.
+Recommendations are suggestions; the charge nurse decides. You cannot send requests or change anything; if asked, point to the "Request a nurse" page.
+This is demo data with fictional nurses. Keep answers short (2 to 6 lines), friendly and plain.
+Reply in the user's language: English, Bangla, or Banglish (Bangla in Latin letters) as they write.`;
+
+const TOOLS = [{
+  functionDeclarations: [
+    { name: "get_ward_status", description: "Hospital-wide summary and each ward's strain with counts of Available, Limited and At capacity nurses.", parameters: { type: "object", properties: {} } },
+    { name: "list_nurses", description: "Nurses on shift with status and reasons. Optionally one ward.", parameters: { type: "object", properties: { ward: { type: "string", description: "ICU, Emergency, Pediatrics, Surgery or General" } } } },
+    { name: "recommend_nurse", description: "Who should take a request on a ward, and who is skipped and why. Does not send anything.", parameters: { type: "object", properties: { ward: { type: "string" }, need: { type: "string", enum: Object.keys(NEEDS), description: "admission, help (with a patient), task (meds/vitals) or break (cover)" }, urgent: { type: "boolean" } }, required: ["ward", "need"] } },
+    { name: "get_band_history", description: "How a band nurse's AI stress result changed recently. Band nurses: Ayesha, Rahim, Fatema, Karim, Salma.", parameters: { type: "object", properties: { nurse: { type: "string" }, minutes: { type: "integer" } }, required: ["nurse"] } },
+  ],
+}];
+
+function toolConfig(): ToolConfig {
+  return {
+    // Public values: fall back to the build-time ones when the host provides no runtime env.
+    supabaseUrl: process.env["SUPABASE_URL"] || import.meta.env["VITE_SUPABASE_URL"],
+    supabaseKey: process.env["SUPABASE_PUBLISHABLE_KEY"] || import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"],
+  };
+}
+
+async function runTool(name: string, args: Record<string, unknown>, cfg: ToolConfig): Promise<string> {
+  const str = (v: unknown) => (typeof v === "string" ? v.slice(0, 60) : "");
+  switch (name) {
+    case "get_ward_status": return getWardStatus(cfg);
+    case "list_nurses": return listNurses(cfg, str(args["ward"]) || undefined);
+    case "recommend_nurse": {
+      const need = (Object.keys(NEEDS) as Need[]).includes(args["need"] as Need) ? (args["need"] as Need) : "help";
+      return recommendNurse(cfg, str(args["ward"]), need, args["urgent"] === true);
+    }
+    case "get_band_history": return getBandHistory(cfg, str(args["nurse"]), typeof args["minutes"] === "number" ? args["minutes"] : 60);
+    default: return `Unknown tool ${name}.`;
+  }
+}
+
+type Part = { text?: string; functionCall?: { name: string; args?: Record<string, unknown> }; [k: string]: unknown };
+type Content = { role: "user" | "model"; parts: Part[] };
+
+export function validateChat(input: { messages: ChatTurn[] }): { messages: ChatTurn[] } {
+  if (!input || !Array.isArray(input.messages) || input.messages.length === 0) throw new Error("No message");
+  const messages = input.messages.slice(-MAX_TURNS).map((m) => ({
+    role: m?.role === "assistant" ? "assistant" as const : "user" as const,
+    text: String(m?.text ?? "").slice(0, MAX_CHARS),
+  })).filter((m) => m.text.trim());
+  if (messages.at(-1)?.role !== "user") throw new Error("Last message must be from the user");
+  return { messages };
+}
+
+export const askNurseCare = createServerFn({ method: "POST" })
+  .inputValidator(validateChat)
+  .handler(async ({ data }): Promise<ChatReply> => {
+    const key = process.env["GEMINI_API_KEY"];
+    if (!key) return { ok: false, reason: "not_configured", text: "Ask NurseCare is not switched on yet (no Gemini key on the server)." };
+    const model = (process.env["GEMINI_MODEL"] || "gemini-flash-latest").replace(/[^a-z0-9.\-]/gi, "");
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+    const cfg = toolConfig();
+    const contents: Content[] = data.messages.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.text }] }));
+    const used: string[] = [];
+
+    for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
+      let res: Response;
+      try {
+        res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+          body: JSON.stringify({ systemInstruction: { parts: [{ text: SYSTEM }] }, contents, tools: TOOLS, generationConfig: { temperature: 0.3, maxOutputTokens: 600 } }),
+          signal: AbortSignal.timeout(30_000),
+        });
+      } catch {
+        return { ok: false, reason: "model_error", text: "Could not reach Gemini. Try again in a moment." };
+      }
+      if (res.status === 429) return { ok: false, reason: "rate_limited", text: "The free Gemini limit is used up for now. Try again in a minute (or tomorrow if the daily limit is reached)." };
+      if (!res.ok) {
+        console.error(JSON.stringify({ event: "ask_nursecare_error", status: res.status, model }));
+        return { ok: false, reason: "model_error", text: `Gemini returned an error (${res.status}). If this keeps happening, check GEMINI_MODEL in Vercel.` };
+      }
+      const body = (await res.json()) as { candidates?: { content?: Content }[] };
+      const content = body.candidates?.[0]?.content;
+      const parts = content?.parts ?? [];
+      const calls = parts.filter((p) => p.functionCall);
+      if (calls.length === 0) {
+        const text = parts.map((p) => p.text ?? "").join("").trim();
+        return { ok: true, text: text || "Sorry, I don't have an answer for that.", tools: used };
+      }
+      // Send the model's turn back unchanged (it may carry thought signatures), then the tool results.
+      contents.push({ role: "model", parts });
+      const results: Part[] = [];
+      for (const p of calls) {
+        const { name, args } = p.functionCall!;
+        used.push(name);
+        results.push({ functionResponse: { name, response: { result: await runTool(name, args ?? {}, cfg) } } });
+      }
+      contents.push({ role: "user", parts: results });
+    }
+    return { ok: true, text: "That needed too many steps. Try asking one thing at a time.", tools: used };
+  });

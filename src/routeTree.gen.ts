@@ -14,6 +14,7 @@ import { Route as ActionsRouteImport } from './routes/actions'
 import { Route as ActivityRouteImport } from './routes/activity'
 import { Route as AiDevicesRouteImport } from './routes/ai-devices'
 import { Route as AnalyticsRouteImport } from './routes/analytics'
+import { Route as AskRouteImport } from './routes/ask'
 import { Route as BandsRouteImport } from './routes/bands'
 import { Route as CapacityRouteImport } from './routes/capacity'
 import { Route as DashboardRouteImport } from './routes/dashboard'
@@ -57,6 +58,11 @@ const AiDevicesRoute = AiDevicesRouteImport.update({
 const AnalyticsRoute = AnalyticsRouteImport.update({
   id: '/analytics',
   path: '/analytics',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AskRoute = AskRouteImport.update({
+  id: '/ask',
+  path: '/ask',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BandsRoute = BandsRouteImport.update({
@@ -161,6 +167,7 @@ export interface FileRoutesByFullPath {
   '/activity': typeof ActivityRoute
   '/ai-devices': typeof AiDevicesRoute
   '/analytics': typeof AnalyticsRoute
+  '/ask': typeof AskRoute
   '/bands': typeof BandsRoute
   '/capacity': typeof CapacityRoute
   '/dashboard': typeof DashboardRoute
@@ -187,6 +194,7 @@ export interface FileRoutesByTo {
   '/activity': typeof ActivityRoute
   '/ai-devices': typeof AiDevicesRoute
   '/analytics': typeof AnalyticsRoute
+  '/ask': typeof AskRoute
   '/bands': typeof BandsRoute
   '/capacity': typeof CapacityRoute
   '/dashboard': typeof DashboardRoute
@@ -214,6 +222,7 @@ export interface FileRoutesById {
   '/activity': typeof ActivityRoute
   '/ai-devices': typeof AiDevicesRoute
   '/analytics': typeof AnalyticsRoute
+  '/ask': typeof AskRoute
   '/bands': typeof BandsRoute
   '/capacity': typeof CapacityRoute
   '/dashboard': typeof DashboardRoute
@@ -242,6 +251,7 @@ export interface FileRouteTypes {
     | '/activity'
     | '/ai-devices'
     | '/analytics'
+    | '/ask'
     | '/bands'
     | '/capacity'
     | '/dashboard'
@@ -268,6 +278,7 @@ export interface FileRouteTypes {
     | '/activity'
     | '/ai-devices'
     | '/analytics'
+    | '/ask'
     | '/bands'
     | '/capacity'
     | '/dashboard'
@@ -294,6 +305,7 @@ export interface FileRouteTypes {
     | '/activity'
     | '/ai-devices'
     | '/analytics'
+    | '/ask'
     | '/bands'
     | '/capacity'
     | '/dashboard'
@@ -321,6 +333,7 @@ export interface RootRouteChildren {
   ActivityRoute: typeof ActivityRoute
   AiDevicesRoute: typeof AiDevicesRoute
   AnalyticsRoute: typeof AnalyticsRoute
+  AskRoute: typeof AskRoute
   BandsRoute: typeof BandsRoute
   CapacityRoute: typeof CapacityRoute
   DashboardRoute: typeof DashboardRoute
@@ -377,6 +390,13 @@ declare module '@tanstack/react-router' {
       path: '/analytics'
       fullPath: '/analytics'
       preLoaderRoute: typeof AnalyticsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ask': {
+      id: '/ask'
+      path: '/ask'
+      fullPath: '/ask'
+      preLoaderRoute: typeof AskRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/bands': {
@@ -521,6 +541,7 @@ const rootRouteChildren: RootRouteChildren = {
   ActivityRoute: ActivityRoute,
   AiDevicesRoute: AiDevicesRoute,
   AnalyticsRoute: AnalyticsRoute,
+  AskRoute: AskRoute,
   BandsRoute: BandsRoute,
   CapacityRoute: CapacityRoute,
   DashboardRoute: DashboardRoute,
