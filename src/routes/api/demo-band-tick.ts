@@ -25,7 +25,10 @@ export const Route = createFileRoute("/api/demo-band-tick")({
         if (denied) return denied;
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         // Table is newer than the generated types.
-        const table = () => (supabaseAdmin as unknown as { from: (t: string) => any }).from("demo_band_state"); // eslint-disable-line @typescript-eslint/no-explicit-any
+        const db = supabaseAdmin as unknown as { from: (t: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
+        const table = () => db.from("demo_band_state");
+        // History for graphs; ignored if the table has not been created yet.
+        const history = async (row: Record<string, unknown>) => { try { await db.from("demo_band_history").insert(row); } catch { /* optional */ } };
         const { callGradio, requestGradioPrediction } = await import("@/lib/simulation.functions");
 
         const { data: codes } = await table().select("code");
@@ -83,9 +86,19 @@ export const Route = createFileRoute("/api/demo-band-tick")({
             if (calibratedAt == null && calibrationDone({ runStartedAt, sentThrough: acked, calibratedAt }, calStatus, calMs)) {
               patch.elevated_since = iso(now);
             }
-            if (r.phase === "calibrating" || r.stress_level === "unknown") {
-              patch.phase = r.phase === "calibrating" ? "calibrating" : "prediction";
+            const avg = (k: "hr" | "eda" | "temp") => Math.round((readings.reduce((sum, x) => sum + x[k], 0) / readings.length) * 100) / 100;
+            const inputs = { avg_hr: avg("hr"), avg_eda: avg("eda"), avg_temp: avg("temp") };
+            const modelState = (r.state ?? "").slice(0, 40) || null;
+            if (r.phase === "calibrating") {
+              await history({ code, at: iso(now), phase: "calibrating", model_state: modelState, ...inputs });
+              patch.phase = "calibrating";
               return { code, outcome: r.phase };
+            }
+            if (r.stress_level === "unknown") {
+              // A label we don't map: keep the last level, but record what the model said.
+              await history({ code, at: iso(now), phase: "prediction", stress_level: null, high_stress_probability: r.high_stress_probability, model_state: modelState, ...inputs });
+              Object.assign(patch, { phase: "prediction", high_stress_probability: r.high_stress_probability, model_state: modelState });
+              return { code, outcome: "unmapped_state", state: modelState };
             }
             const prevLevel = patch.stress_level === null ? null : row.stress_level;
             const m = addMinutes({ date: row.minutes_date, normal: row.minutes_normal, moderate: row.minutes_moderate, high: row.minutes_high }, prevLevel, ms(row.result_at), now);
@@ -93,15 +106,22 @@ export const Route = createFileRoute("/api/demo-band-tick")({
               phase: "prediction", stress_level: r.stress_level, high_stress_probability: r.high_stress_probability, result_at: iso(now),
               minutes_date: m.date, minutes_normal: m.normal, minutes_moderate: m.moderate, minutes_high: m.high,
             });
+            await history({ code, at: iso(now), phase: "prediction", stress_level: r.stress_level, high_stress_probability: r.high_stress_probability, model_state: modelState, ...inputs });
+            patch["model_state"] = modelState;
             return { code, outcome: "prediction", level: r.stress_level };
           } catch (e) {
             patch.phase = "error";
             patch.last_error = e instanceof Error ? e.message.slice(0, 200) : "tick failed";
             return { code, outcome: "error" };
           } finally {
-            await table().update({ ...patch, lock_until: "epoch", updated_at: iso(Date.now()) }).eq("code", code);
+            const save = (p: Record<string, unknown>) => table().update({ ...p, lock_until: "epoch", updated_at: iso(Date.now()) }).eq("code", code);
+            const { error } = await save(patch);
+            // Before migration 0004 the model_state column does not exist: save everything else.
+            if (error && "model_state" in patch) { const { model_state: _drop, ...rest } = patch; await save(rest); }
           }
         }));
+        // Keep two days of history.
+        try { await db.from("demo_band_history").delete().lt("at", iso(Date.now() - 2 * 86_400_000)); } catch { /* optional */ }
         console.info(JSON.stringify({ event: "demo_band_tick", results }));
         return Response.json({ ok: true, results });
       },

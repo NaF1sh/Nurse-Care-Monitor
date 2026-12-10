@@ -28,6 +28,7 @@ import {
   Sun,
   UserCheck,
   Users,
+  Watch,
   X,
 } from "lucide-react";
 import { useState, useEffect, useRef, type ReactNode } from "react";
@@ -164,6 +165,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
         { to: "/request", label: "Request a nurse", icon: HeartHandshake },
         { to: "/", label: "Ward now", icon: Activity },
       { to: "/feed", label: "Live feed", icon: Radio },
+      { to: "/bands", label: "Live bands", icon: Watch },
         { to: "/notifications", label: "Messages", icon: Bell, badge: unreadNotifs > 0 ? unreadNotifs : undefined },
         { to: "/reports", label: "Reports", icon: ClipboardList },
         { to: "/nurses", label: "Nurses", icon: Users },
