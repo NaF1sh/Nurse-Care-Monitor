@@ -6,6 +6,7 @@ import { LEVEL_STYLE } from "@/components/live-alerts";
 import { playSound, pushAlert, useLiveAlerts, type AlertLevel } from "@/lib/live-alerts";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
+import { useDemoBand } from "@/lib/queries";
 
 export const Route = createFileRoute("/feed")({
   head: () => ({ meta: [{ title: "Live feed — NurseCare Monitor" }] }),
@@ -26,6 +27,7 @@ function ago(ms: number) {
 function FeedPage() {
   const { isDemoMode } = useStore();
   const alerts = useLiveAlerts();
+  const bands = useDemoBand(isDemoMode);
   const [filter, setFilter] = useState<"all" | AlertLevel>("all");
   const [now, setNow] = useState(0);
   useEffect(() => { setNow(Date.now()); const t = setInterval(() => setNow(Date.now()), 5000); return () => clearInterval(t); }, []);
@@ -37,7 +39,7 @@ function FeedPage() {
         <h1 className="flex items-center gap-2 text-2xl font-semibold text-[var(--lg-ink)]"><Radio className="h-6 w-6 text-[var(--lg-teal)]" /> Live feed</h1>
         <p className="mt-1 text-sm text-[var(--lg-muted)]">Everything happening on the wards, newest first. Urgent alerts also pop up and chime on every page.</p>
         {isDemoMode ? (
-          <p className="mt-1 text-xs text-[var(--lg-faint)]">Demo: a new sample event arrives every 25 to 45 seconds.</p>
+          <p className="mt-1 text-xs text-[var(--lg-faint)]">Demo: alerts follow fresh AI results from Live bands. Repeated readings at the same level do not create new alerts. {bands.isFetching ? "Checking band results…" : `${(bands.data ?? []).filter((b) => b.phase === "prediction" && b.result_at && now - Date.parse(b.result_at) < 300000).length} bands have recent predictions.`}</p>
         ) : (
           <p className="mt-1 text-xs text-[var(--lg-faint)]">Live events from the bands appear here once streaming is switched on for your hospital.</p>
         )}
@@ -50,7 +52,7 @@ function FeedPage() {
         <span className="flex-1" />
         <button type="button" onClick={() => playSound("urgent")} className="rounded-lg border border-[var(--lg-line)] px-3 py-1.5 text-sm text-[var(--lg-teal)] hover:bg-[var(--lg-tealbg)]">Test sound</button>
         {isDemoMode && (
-          <button type="button" onClick={() => pushAlert({ level: "urgent", title: "SOS from Ayesha", detail: "She pressed the distress button. Go to her now.", ward: "ICU", href: "/" })} className="rounded-lg bg-[var(--lg-bad)] px-3 py-1.5 text-sm font-medium text-[var(--lg-on)]">Simulate SOS</button>
+          <button type="button" onClick={() => pushAlert({ level: "urgent", title: "TEST: SOS from Ayesha", detail: "Manually simulated SOS. This is not a band-model alert.", ward: "ICU", href: "/" })} className="rounded-lg bg-[var(--lg-bad)] px-3 py-1.5 text-sm font-medium text-[var(--lg-on)]">Simulate SOS</button>
         )}
       </div>
 

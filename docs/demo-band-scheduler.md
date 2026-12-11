@@ -72,3 +72,21 @@ select cron.schedule(
   re-sending data the model may already have processed.
 - If no tick arrives for over 5 minutes (scheduler off, model asleep), the next tick
   starts a new run. The website shows how old the last result is.
+
+## Simulated recovery (migration 0006)
+
+Apply `drizzle/migrations/0006_demo_band_rest.sql` in the same Supabase SQL editor,
+then deploy the updated website (including the demo-band-tick endpoint). The
+existing minute scheduler stays unchanged.
+
+Give 30 min rest now saves a bounded demo rest command. All five fictional bands
+support it. Their input elevation settles toward their own baseline over five
+minutes, stays there during rest, and blends back to the story over five minutes
+when rest ends or the nurse is marked ready. Calm nurses stay calm. Calibration
+and acknowledged sample ordering are preserved; model labels are never forced.
+
+These controls are shared across public demo visitors. The RPC can change only
+rest timestamps for the five demo codes, never tenant or prediction records.
+Without this migration, the UI reports failure rather than pretending the rest
+command reached the simulator. Local website changes alone cannot update the
+Vercel endpoint the scheduler calls.

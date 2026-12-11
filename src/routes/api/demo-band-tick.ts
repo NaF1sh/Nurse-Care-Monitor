@@ -7,6 +7,7 @@ import { addMinutes, calibrationDone, demoNurse, newSubjectId, planBatch, STALE_
 import { calibrationMsFromModel } from "@/lib/simulation";
 
 type Row = {
+  rest_started_at?: string | null; rest_until?: string | null;
   code: string; subject_id: string | null; run_started_at: string | null; calibration_ms: number | null;
   calibration_status: string | null; elevated_since: string | null; sent_through: string | null;
   phase: string; stress_level: Level | null; result_at: string | null;
@@ -71,7 +72,8 @@ export const Route = createFileRoute("/api/demo-band-tick")({
               calStatus = null;
               Object.assign(patch, { subject_id: subject, run_started_at: iso(runStartedAt), sent_through: iso(sentThrough), calibration_ms: calMs, calibration_status: null, elevated_since: null, phase: "calibrating", stress_level: null });
             }
-            const readings = planBatch(nurse, { runStartedAt, sentThrough, calibratedAt }, now);
+            const rest = row.rest_started_at && row.rest_until ? { startedAt: Date.parse(row.rest_started_at), until: Date.parse(row.rest_until) } : undefined;
+            const readings = planBatch(nurse, { runStartedAt, sentThrough, calibratedAt, ...(rest ? { rest } : {}) }, now);
             if (readings.length === 0) return { code, outcome: "nothing_to_send" };
             const r = await requestGradioPrediction({ subject_id: subject, readings });
             if (!r.ok) {

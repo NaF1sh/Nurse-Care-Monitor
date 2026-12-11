@@ -56,3 +56,29 @@ describe("addMinutes", () => {
 it("new subject IDs are valid demo subjects", () => {
   expect(isDemoSubjectId(newSubjectId("N-004"))).toBe(true);
 });
+
+// Recovery changes inputs, never labels, for every simulated band nurse.
+describe('simulated recovery', () => {
+  it('settles each nurse from their own current story value and returns smoothly', async () => {
+    const { recoveryRamp } = await import('@/lib/demo-band');
+    for (const nurse of SIM_NURSES) {
+      const start = T0 + (nurse.code === 'N-002' ? 22 : nurse.code === 'N-004' ? 20 : 8) * 60_000;
+      const run = { runStartedAt: T0, sentThrough: start, calibratedAt: T0, rest: { startedAt: start, until: start + 30 * 60_000 } };
+      const initial = storyRamp(nurse.code, start - T0);
+      expect(recoveryRamp(nurse.code, run, start)).toBe(initial);
+      expect(recoveryRamp(nurse.code, run, start + 150000)).toBeCloseTo(initial / 2);
+      expect(recoveryRamp(nurse.code, run, start + 300000)).toBe(0);
+      expect(recoveryRamp(nurse.code, run, run.rest.until)).toBe(0);
+      expect(recoveryRamp(nurse.code, run, run.rest.until + 300000)).toBe(storyRamp(nurse.code, run.rest.until + 300000 - T0));
+      expect(recoveryRamp(nurse.code, { ...run, calibratedAt: null }, start)).toBe(0);
+    }
+  });
+  it('does not alter past samples or reset calibration; early end is continuous', async () => {
+    const { recoveryRamp } = await import('@/lib/demo-band');
+    const rest = { startedAt: T0 + 8 * 60000, until: T0 + 9 * 60000 };
+    const run = { runStartedAt: T0, sentThrough: T0, calibratedAt: T0, rest };
+    expect(recoveryRamp('N-001', run, rest.startedAt - 1000)).toBe(1);
+    expect(recoveryRamp('N-001', run, rest.until)).toBeCloseTo(0.8);
+    expect(recoveryRamp('N-001', run, rest.until + 1)).toBeCloseTo(0.8, 4);
+  });
+});

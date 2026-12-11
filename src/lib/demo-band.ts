@@ -34,13 +34,27 @@ export interface RunState {
   runStartedAt: number;
   sentThrough: number;
   calibratedAt: number | null;
+  rest?: { startedAt: number; until: number };
+}
+
+/** Demo-only five-minute recovery and return ramps. Never changes model outputs. */
+export function recoveryRamp(code: string, run: RunState, at: number): number {
+  if (run.calibratedAt == null) return 0;
+  const story = (t: number) => storyRamp(code, t - run.calibratedAt!);
+  const rest = run.rest;
+  if (!rest || !Number.isFinite(rest.startedAt) || !Number.isFinite(rest.until) || rest.until < rest.startedAt || at < rest.startedAt) return story(at);
+  const duration = 5 * 60_000;
+  const resting = (t: number) => story(rest.startedAt) * Math.max(0, 1 - (t - rest.startedAt) / duration);
+  if (at <= rest.until) return resting(at);
+  const progress = Math.min(1, (at - rest.until) / duration);
+  return resting(rest.until) * (1 - progress) + story(at) * progress;
 }
 
 /** Next batch of 4 Hz samples after the acknowledged watermark, up to `now`. */
 export function planBatch(nurse: SimNurse, run: RunState, now: number): ModelSampleOut[] {
   const out: ModelSampleOut[] = [];
   for (let t = run.sentThrough + SAMPLE_INTERVAL_MS; t <= now && out.length < MAX_BATCH; t += SAMPLE_INTERVAL_MS) {
-    const ramp = run.calibratedAt == null ? 0 : storyRamp(nurse.code, t - run.calibratedAt);
+    const ramp = recoveryRamp(nurse.code, run, t);
     // showcaseSample ramps from `elevatedAt`; place it so the ramp equals our story value.
     const elevatedAt = ramp > 0 ? t - ramp * 60_000 : null;
     out.push(showcaseSample(nurse, new Date(t), run.runStartedAt, elevatedAt));
