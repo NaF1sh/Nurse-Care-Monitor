@@ -111,6 +111,6 @@ export async function getBandHistory(cfg: ToolConfig, nurse: string, minutes = 6
     `Time in each model state (minutes): ${Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(", ")}.`,
     last ? `Latest: ${last.model_state} at ${time(last.at)}.` : "Still calibrating.",
     "", "When the model's state changed:", ...changes,
-    "", "Model states: NORMAL, ALERT (early warning, shown as Limited), HIGH_STRESS. These are model outputs on simulated readings, not a diagnosis.",
+    "", "Model states: NORMAL, or ALERT (the model's sustained high-stress alarm, shown as High). These are model outputs on simulated readings, not a diagnosis.",
   ].join("\n");
 }
