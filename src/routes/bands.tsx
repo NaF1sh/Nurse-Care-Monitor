@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Watch } from "lucide-react";
 import { CartesianGrid, Legend, Line, LineChart, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AppShell } from "@/components/app-shell";
-import { useDemoBand, useDemoBandHistory, useDemoRest, type DemoBandPoint } from "@/lib/queries";
+import { setDemoRest, setDemoStress, useDemoBand, useDemoBandHistory, useDemoRest, type DemoBandPoint } from "@/lib/queries";
+import { toast } from "sonner";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
@@ -29,6 +30,17 @@ function BandsPage() {
   const state = useDemoBand(isDemoMode);
   const rests = useDemoRest(isDemoMode);
   const hist = useDemoBandHistory(isDemoMode, minutes);
+  const [busy, setBusy] = useState<string | null>(null);
+  const control = async (code: string, action: "stress" | "rest" | "ready" | "calm", label: string) => {
+    setBusy(code);
+    try {
+      if (action === "stress" || action === "calm") await setDemoStress(code, action === "stress");
+      else await setDemoRest(code, action === "rest");
+      await rests.refetch();
+      toast.success(label, { description: "The band's inputs change over about a minute; the AI model decides the stress level at its next result. Shared with everyone viewing the demo." });
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Could not change the simulation"); }
+    finally { setBusy(null); }
+  };
   const [now, setNow] = useState(0);
   useEffect(() => { setNow(Date.now()); const t = setInterval(() => setNow(Date.now()), 5000); return () => clearInterval(t); }, []);
 
@@ -131,6 +143,32 @@ function BandsPage() {
                   {age != null && <span className="text-[var(--lg-faint)]">{age < 90 ? `${age} s ago` : `${Math.round(age / 60)} min ago`}</span>}
                 </div>
               </div>
+              {(() => {
+                const boostLeft = rest?.boost_until ? Math.max(0, Date.parse(rest.boost_until) - now) : 0;
+                const off = busy !== null || r.phase !== "prediction";
+                const btn = "rounded-md border px-2.5 py-1 text-xs font-medium disabled:opacity-50";
+                return (
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    {r.code === "N-003" ? (
+                      <span className="text-[11px] text-[var(--lg-faint)]">Fatema's band is the calm control: her inputs are never raised.</span>
+                    ) : boostLeft > 0 ? (
+                      <>
+                        <span className="text-xs text-[var(--lg-bad)]">Stress raised · {Math.ceil(boostLeft / 60000)} min left</span>
+                        <button type="button" disabled={off} onClick={() => void control(r.code, "rest", `${r.name.replace("Demo Nurse ", "")} sent to rest`)} className={cn(btn, "border-[var(--lg-teal)] bg-[var(--lg-teal)] text-[var(--lg-on)]")}>Send to rest (30 min)</button>
+                        <button type="button" disabled={off} onClick={() => void control(r.code, "calm", "Raised stress stopped")} className={cn(btn, "border-[var(--lg-line2)] text-[var(--lg-body)]")}>Stop</button>
+                      </>
+                    ) : restLeft > 0 ? (
+                      <button type="button" disabled={off} onClick={() => void control(r.code, "ready", "Rest ended")} className={cn(btn, "border-[var(--lg-line2)] text-[var(--lg-body)]")}>Nurse is ready</button>
+                    ) : (
+                      <>
+                        <button type="button" disabled={off} onClick={() => void control(r.code, "stress", `Raising ${r.name.replace("Demo Nurse ", "")}'s stress`)} className={cn(btn, "border-[var(--lg-bad)] text-[var(--lg-bad)] hover:bg-[var(--lg-badbg)]")}>Raise stress (demo)</button>
+                        <button type="button" disabled={off} onClick={() => void control(r.code, "rest", `${r.name.replace("Demo Nurse ", "")} sent to rest`)} className={cn(btn, "border-[var(--lg-line2)] text-[var(--lg-teal)]")}>Send to rest</button>
+                      </>
+                    )}
+                    {r.phase !== "prediction" && r.code !== "N-003" && <span className="text-[11px] text-[var(--lg-faint)]">Available once calibration is done.</span>}
+                  </div>
+                );
+              })()}
               {restLeft > 0 && <p className="mt-3 text-xs text-[var(--lg-teal)]">Simulated recovery · {Math.ceil(restLeft / 60000)} min rest remaining. Inputs settle gradually; the AI decides the stress level.</p>}
               {pts.length < 2 ? (
                 <p className="mt-6 mb-4 text-center text-xs text-[var(--lg-faint)]">No graph data yet.</p>
