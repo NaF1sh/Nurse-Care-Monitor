@@ -24,3 +24,18 @@ flutter run --dart-define-from-file=config/test.json
 ```
 
 Design: `../docs/architecture/mobile-app-design.md`. Demo runbook: `../docs/hackathon-mobile-demo.md`.
+
+## Personal overview and requests
+
+The nurse app now opens a personal overview with the latest stress estimate and a
+bar summary of up to 100 recent valid prediction records. Counts represent records,
+not minutes or a burnout diagnosis. Estimates older than five minutes are marked
+unavailable. Reads are scoped to the active hospital and linked nurse, with RLS.
+
+Requests needing a reply appear first. The inbox refreshes on push, on app resume,
+and every 15 seconds; the overview refreshes every 30 seconds and supports pull to
+refresh. Accept/Decline continues to use the existing authorized response RPC.
+
+Recovery buffers and the website's complete automatic/manual reports do not yet
+have a shared production backend, so this app does not fabricate those states.
+The website's fictional scheduler data is not shown as a real nurse's readings.

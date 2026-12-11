@@ -9,6 +9,7 @@ import '../push.dart';
 import '../repository.dart';
 import 'consent_screen.dart';
 import 'inbox_screen.dart';
+import 'overview_screen.dart';
 
 const _workspaceKey = 'nursecare.active_hospital';
 
@@ -41,7 +42,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _load();
     PushService.instance.register(repo).catchError((_) {});
     _openedSub = PushService.instance.opened.listen((id) {
-      setState(() => _tab = 0);
+      setState(() => _tab = 1);
       _inboxKey.currentState?.openById(id);
     });
   }
@@ -68,7 +69,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       final stored = preferHospital ?? await _store.read(key: _workspaceKey);
       final active = ctx.resolve(stored);
       String? nurseId;
-      if (active != null && active.role == HospitalRole.nurse) nurseId = await repo.myNurseId(active);
+      if (active != null && active.role == HospitalRole.nurse) {
+        nurseId = await repo.myNurseId(active);
+      }
       if (!mounted) return;
       setState(() {
         _ctx = ctx;
@@ -119,10 +122,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               onSelected: _switchWorkspace,
               itemBuilder: (_) => [
                 for (final m in workspaces)
-                  CheckedPopupMenuItem(value: m, checked: m.hospitalId == active?.hospitalId, child: Text(m.hospitalName)),
+                  CheckedPopupMenuItem(
+                    value: m,
+                    checked: m.hospitalId == active?.hospitalId,
+                    child: Text(m.hospitalName),
+                  ),
               ],
             ),
-          IconButton(tooltip: 'Sign out', icon: const Icon(Icons.logout), onPressed: _signOut),
+          IconButton(
+            tooltip: 'Sign out',
+            icon: const Icon(Icons.logout),
+            onPressed: _signOut,
+          ),
         ],
       ),
       body: _body(),
@@ -132,13 +143,29 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               selectedIndex: _tab,
               onDestinationSelected: (i) => setState(() => _tab = i),
               destinations: [
+                const NavigationDestination(
+                  icon: Icon(Icons.dashboard_outlined),
+                  selectedIcon: Icon(Icons.dashboard),
+                  label: 'Overview',
+                ),
                 NavigationDestination(
-                  icon: Badge(isLabelVisible: _unread > 0, label: Text('$_unread'), child: const Icon(Icons.inbox_outlined)),
-                  selectedIcon: Badge(isLabelVisible: _unread > 0, label: Text('$_unread'), child: const Icon(Icons.inbox)),
-                  label: 'Messages',
+                  icon: Badge(
+                    isLabelVisible: _unread > 0,
+                    label: Text('$_unread'),
+                    child: const Icon(Icons.inbox_outlined),
+                  ),
+                  selectedIcon: Badge(
+                    isLabelVisible: _unread > 0,
+                    label: Text('$_unread'),
+                    child: const Icon(Icons.inbox),
+                  ),
+                  label: 'Requests',
                 ),
                 const NavigationDestination(
-                    icon: Icon(Icons.privacy_tip_outlined), selectedIcon: Icon(Icons.privacy_tip), label: 'Consent'),
+                  icon: Icon(Icons.privacy_tip_outlined),
+                  selectedIcon: Icon(Icons.privacy_tip),
+                  label: 'Consent',
+                ),
               ],
             ),
     );
@@ -146,7 +173,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Widget _body() {
     if (_loading) return const Center(child: CircularProgressIndicator());
-    if (_error != null) return _Message(icon: Icons.cloud_off, text: _error!, onRetry: _load);
+    if (_error != null) {
+      return _Message(icon: Icons.cloud_off, text: _error!, onRetry: _load);
+    }
     final active = _active;
     if (active == null) {
       final verified = _ctx?.emailVerified ?? false;
@@ -156,8 +185,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         text: hasInactive
             ? 'Your hospital workspace is currently unavailable. Contact your hospital administrator.'
             : verified
-                ? 'Your account is not yet a member of a hospital. Ask your administrator for an invitation.'
-                : 'Verify your email address, then ask your administrator for an invitation.',
+            ? 'Your account is not yet a member of a hospital. Ask your administrator for an invitation.'
+            : 'Verify your email address, then ask your administrator for an invitation.',
         onRetry: _load,
       );
     }
@@ -178,6 +207,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return IndexedStack(
       index: _tab,
       children: [
+        OverviewScreen(
+          key: ValueKey('overview-${active.hospitalId}'),
+          repo: repo,
+          membership: active,
+          nurseId: nurseId,
+          openRequests: () => setState(() => _tab = 1),
+        ),
         InboxScreen(
           key: _inboxKey,
           repo: repo,
@@ -201,17 +237,20 @@ class _Message extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 48, color: Theme.of(context).colorScheme.outline),
+    child: Padding(
+      padding: const EdgeInsets.all(32),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 48, color: Theme.of(context).colorScheme.outline),
+          const SizedBox(height: 16),
+          Text(text, textAlign: TextAlign.center),
+          if (onRetry != null) ...[
             const SizedBox(height: 16),
-            Text(text, textAlign: TextAlign.center),
-            if (onRetry != null) ...[
-              const SizedBox(height: 16),
-              OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
-            ],
-          ]),
-        ),
-      );
+            OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
+          ],
+        ],
+      ),
+    ),
+  );
 }
