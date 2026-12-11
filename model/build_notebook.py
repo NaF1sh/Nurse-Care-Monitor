@@ -60,6 +60,7 @@ CALM_POOL_MINUTES = 30.0       # how much of the most recent earlier calm data t
 MIN_WINDOWS_PER_CLASS = 200
 MIN_NURSES_PER_CLASS = 4
 MIN_HOLDOUT_PER_CLASS = 50
+MIN_TEST_WINDOWS_PER_CLASS = 20  # a nurse can be TESTED on only with this many windows of each class
 SEED = 42
 print("Output folder:", OUT_DIR.resolve())
 ''')
@@ -67,7 +68,8 @@ print("Output folder:", OUT_DIR.resolve())
 md("## 2. Load, check labels, clean")
 code('''
 t0 = time.time()
-df = pd.read_csv(DATA_PATH, usecols=["X", "Y", "Z", "EDA", "HR", "TEMP", "id", "datetime", "label"])
+df = pd.read_csv(DATA_PATH, usecols=["X", "Y", "Z", "EDA", "HR", "TEMP", "id", "datetime", "label"],
+                 dtype={"id": str}, low_memory=False)
 df = df.rename(columns={"X": "ACC_X", "Y": "ACC_Y", "Z": "ACC_Z"})
 df["id"] = df["id"].astype(str).str.strip()
 df["datetime"] = pd.to_datetime(df["datetime"], errors="coerce")
@@ -203,9 +205,11 @@ print(f"\\nOK: HIGH={n_high:,} ({100*y.mean():.1f}%), NORMAL={n_norm:,}; nurses 
 ''')
 
 md("""## 5. Leave-nurses-out evaluation (no nurse is in both train and test)
-About 20% of nurses are held out completely, chosen so the held-out group has enough windows of **both**
-classes. Model choice and threshold use class-aware grouped cross-validation on the other nurses only. Any
-fold without both classes stops the notebook with its class counts (folds are never silently skipped).""")
+Nurses with (almost) only one class, e.g. always high stress, can **teach** the model but cannot be
+**tested** on (calm vs stressed cannot be scored for someone who is never calm). They are always kept in
+training. About 20% of the *testable* nurses are held out completely; model choice and threshold use
+class-aware grouped cross-validation on the other testable nurses. Any fold without both classes stops the
+notebook with its class counts (folds are never silently skipped).""")
 code('''
 from sklearn.model_selection import StratifiedGroupKFold
 
@@ -219,21 +223,43 @@ def make_models():
 def counts(idx):
     return int((y[idx] == 1).sum()), int((y[idx] == 0).sum())
 
-# Held-out nurses: one stratified grouped fold (about 20%); try other seeds only until both classes are present.
+testable = sorted(n for n in per_nurse_counts.index
+                  if per_nurse_counts.loc[n].get("HIGH", 0) >= MIN_TEST_WINDOWS_PER_CLASS
+                  and per_nurse_counts.loc[n].get("NORMAL", 0) >= MIN_TEST_WINDOWS_PER_CLASS)
+train_only = sorted(set(per_nurse_counts.index) - set(testable))
+print(f"Testable nurses ({len(testable)}): {testable}")
+print(f"Train-only nurses ({len(train_only)}, too few windows of one class): {train_only}")
+if len(testable) < 4:
+    raise RuntimeError(f"Only {len(testable)} nurses have at least {MIN_TEST_WINDOWS_PER_CLASS} windows of both classes; "
+                       "need 4 or more for a held-out group plus cross-validation.")
+is_test = np.isin(groups, testable)
+tidx = np.where(is_test)[0]                    # windows of testable nurses
+always_train = np.where(~is_test)[0]           # windows of train-only nurses
+
+# Held-out nurses: about 20% of testable nurses, chosen so both classes are well represented.
 hold_idx = None
 for seed in range(SEED, SEED + 50):
-    for dev_i, hold_i in StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=seed).split(Xf, y, groups):
-        if min(counts(hold_i)) >= MIN_HOLDOUT_PER_CLASS and min(counts(dev_i)) >= MIN_WINDOWS_PER_CLASS:
-            dev_idx, hold_idx = dev_i, hold_i; break
+    for _, h in StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=seed).split(tidx, y[tidx], groups[tidx]):
+        cand = tidx[h]
+        if min(counts(cand)) >= MIN_HOLDOUT_PER_CLASS:
+            hold_idx = cand; break
     if hold_idx is not None:
         break
 if hold_idx is None:
-    raise RuntimeError("Could not hold out a group of nurses with both classes. Too few nurses have HIGH and NORMAL windows.")
+    raise RuntimeError("Could not hold out testable nurses with both classes (need "
+                       f"{MIN_HOLDOUT_PER_CLASS} windows of each).")
+dev_idx = np.setdiff1d(np.arange(len(y)), hold_idx)
 print(f"Held-out nurses {sorted(set(groups[hold_idx]))}: HIGH/NORMAL windows = {counts(hold_idx)} (split seed {seed})")
 Xd, yd, gd = Xf[dev_idx], y[dev_idx], groups[dev_idx]
 
-n_splits = min(5, len(np.unique(gd)))
-folds = list(StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=SEED).split(Xd, yd, gd))
+# Folds: test sets come only from testable development nurses; train-only nurses are in every training set.
+dev_test = np.where(np.isin(gd, testable))[0]
+dev_train_only = np.where(~np.isin(gd, testable))[0]
+n_splits = min(5, len(np.unique(gd[dev_test])))
+folds = [(np.concatenate([dev_test[tr], dev_train_only]), dev_test[te])
+         for tr, te in StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=SEED)
+                         .split(dev_test, yd[dev_test], gd[dev_test])]
+oof_idx = np.concatenate([te for _, te in folds])
 for k, (tr, te) in enumerate(folds):
     ctr, cte = (int(yd[tr].sum()), int((yd[tr] == 0).sum())), (int(yd[te].sum()), int((yd[te] == 0).sum()))
     print(f"fold {k+1}: train HIGH/NORMAL={ctr}, test HIGH/NORMAL={cte}, test nurses={sorted(set(gd[te]))}")
@@ -241,12 +267,15 @@ for k, (tr, te) in enumerate(folds):
         raise RuntimeError(f"Fold {k+1} lacks a class (train {ctr}, test {cte}). Lower n_splits or review the data; "
                            "folds are not skipped.")
 
-oof = {k: np.zeros(len(yd)) for k in make_models()}
+oof = {k: np.full(len(yd), np.nan) for k in make_models()}
 for k, (tr, te) in enumerate(folds):
     for name, m in make_models().items():
         m.fit(Xd[tr], yd[tr]); oof[name][te] = m.predict_proba(Xd[te])[:, 1]
     print(f"fold {k+1}/{n_splits} trained")
 oof["ensemble"] = (oof["hgb"] + oof["logreg"]) / 2
+# Scores use only windows that were in a test fold (testable development nurses).
+oof = {k: v[oof_idx] for k, v in oof.items()}
+yo, go = yd[oof_idx], gd[oof_idx]
 
 def best_threshold(y, p):
     grid = np.linspace(0.2, 0.9, 71)
@@ -255,10 +284,10 @@ def best_threshold(y, p):
 
 report = {}
 for name, p in oof.items():
-    th, mcc = best_threshold(yd, p)
-    report[name] = {"roc_auc": roc_auc_score(yd, p), "pr_auc": average_precision_score(yd, p),
+    th, mcc = best_threshold(yo, p)
+    report[name] = {"roc_auc": roc_auc_score(yo, p), "pr_auc": average_precision_score(yo, p),
                     "best_mcc": mcc, "threshold": th,
-                    "mean_p_normal": float(p[yd == 0].mean()), "mean_p_high": float(p[yd == 1].mean())}
+                    "mean_p_normal": float(p[yo == 0].mean()), "mean_p_high": float(p[yo == 1].mean())}
 print("\\nCross-validation on development nurses:")
 print(pd.DataFrame(report).T.round(3))
 CHOICE = max(report, key=lambda k: report[k]["pr_auc"])
@@ -286,11 +315,11 @@ around 0.5 to 0.6 for everyone, which is why it could not tell them apart in the
 """)
 code('''
 per_nurse = []
-for g_ in np.unique(gd):
-    m = gd == g_
-    if len(np.unique(yd[m])) == 2:
-        per_nurse.append({"nurse": g_, "windows": int(m.sum()), "high_%": round(100 * yd[m].mean(), 1),
-                          "roc_auc": round(roc_auc_score(yd[m], oof[CHOICE][m]), 3)})
+for g_ in np.unique(go):
+    m = go == g_
+    if len(np.unique(yo[m])) == 2:
+        per_nurse.append({"nurse": g_, "windows": int(m.sum()), "high_%": round(100 * yo[m].mean(), 1),
+                          "roc_auc": round(roc_auc_score(yo[m], oof[CHOICE][m]), 3)})
 print(pd.DataFrame(per_nurse).sort_values("roc_auc").to_string(index=False))
 ''')
 

@@ -51,8 +51,8 @@ class Config:
     clear_margin: float = 0.10            # ALERT clears below threshold - clear_margin ...
     clear_windows: int = 2                # ... for this many decisions in a row
     cooldown_seconds: float = 120.0       # minimum time between two ALERTs
-    ood_margin: float = 0.15              # atypical (out-of-distribution) readings need this much stronger
-                                          # evidence: +0.15 to raise ALERT, -0.15 to clear it
+    ood_margin: float = 0.15              # atypical (out-of-distribution) readings need stronger evidence:
+                                          # raise above thr + 15% of (1 - thr), clear below 85% of the clear level
     # feature floors: a very flat baseline must not turn tiny noise into huge z-scores
     iqr_floor: Dict[str, float] = field(default_factory=lambda: {"EDA": 0.05, "HR": 2.0, "TEMP": 0.05, "ACC_MAG": 0.02})
     z_clip: float = 20.0
@@ -245,7 +245,8 @@ class ClassicalStressInferenceEngine:
         alert_now = False
         if st["state"] == "NORMAL":
             # Atypical readings may still raise ALERT, but only with clearly stronger evidence.
-            need = self.alert_threshold + (self.cfg.ood_margin if is_ood else 0.0)
+            # The margin is a share of the remaining headroom, so it is reachable for any threshold.
+            need = self.alert_threshold + (self.cfg.ood_margin * (1 - self.alert_threshold) if is_ood else 0.0)
             st["consecutive_high"] = st["consecutive_high"] + 1 if sm >= need else 0
             if st["consecutive_high"] >= self.cfg.persistence_windows:
                 last = st["last_alert_time"]
@@ -257,7 +258,7 @@ class ClassicalStressInferenceEngine:
                 st["consecutive_high"] = 0
         else:
             # Atypical readings may clear ALERT too, but only with clearly lower probability.
-            clear = self.clear_threshold - (self.cfg.ood_margin if is_ood else 0.0)
+            clear = self.clear_threshold * (1 - self.cfg.ood_margin) if is_ood else self.clear_threshold
             st["consecutive_low"] = st["consecutive_low"] + 1 if sm < clear else 0
             if st["consecutive_low"] >= self.cfg.clear_windows:
                 st["state"] = "NORMAL"
