@@ -12,7 +12,20 @@ Found by reading the Space's engine (`Nurse_Stress_Detector_training.py`):
 | Probability barely changed (calm 54%, stressed 60%) | Model could not tell calm from stressed on our bands | Features are only *changes from the nurse's own baseline* (z-scores, slopes, skin responses), no absolute levels |
 | Calibration 7.5 min | Long wait before the first result | 5 min (the website reads this from `/health`) |
 
-Still binary: NORMAL vs ALERT (= sustained high stress). The website already shows ALERT as High.
+Still binary: NORMAL vs ALERT (= sustained high stress). The website shows ALERT as **High** everywhere
+(prediction mapping, Ward now, Live bands, alerts, chatbot; commit f79417f). The model never outputs
+"moderate"; on the dashboard, Limited/amber comes from workload plus stress, not from a model label.
+
+### Review fixes (after an external review)
+- Unreliable readings (out-of-distribution guard) now **freeze** the state: they never raise or clear ALERT.
+- A gap longer than 5 s in live readings restarts the 60 s window instead of joining data across the gap.
+- Every setting that affects features (`iqr_floor`, `z_clip`, sampling, window, calibration) is restored
+  from the trained artifact.
+- About 20% of nurses are held out completely; model choice and threshold use only the others, and the
+  held-out score is the one to report.
+- The demo check now requires: no ALERT while calm, ALERT during the stress period, NORMAL at the end.
+- Calibration assumes the nurse is calm for the first 5 minutes. Training skips sessions whose calibration
+  is mostly high stress; on the website the simulated bands always calibrate calm.
 
 ## Files (folder `model/`)
 
@@ -25,8 +38,8 @@ Still binary: NORMAL vs ALERT (= sustained high stress). The website already sho
 1. **Kaggle:** New Notebook, then File, Import notebook, and pick `NurseCare_Stress_Model_v2.ipynb`.
    Add input: dataset *Nurse Stress Prediction Wearable Sensors*. Check `DATA_PATH` in cell 2 matches the
    file's path in the right-hand panel. **Run all**.
-2. **Read the results (section 5):** good signs are `roc_auc` 0.75 or more and a clear gap between
-   `mean_p_normal` and `mean_p_high`. Section 7 must print
+2. **Read the results (section 5):** use the **HELD-OUT** line. Good signs are `roc_auc` 0.75 or more and a
+   clear gap between `mean_p_normal` and `mean_p_high`. Section 7 must print `DEMO CHECK: PASSED`. Section 7 must print
    `Raised ALERT during stress: True | back to NORMAL at the end: True`.
    If not, see "If results are weak" below. **Do not upload a model that fails section 7.**
 3. **Download** `stress_model_v2.joblib` and `stress_engine.py` from the Output panel.
@@ -51,8 +64,8 @@ Still binary: NORMAL vs ALERT (= sustained high stress). The website already sho
 
 ## Honest limits (say these if judges ask)
 
-- Tested end to end on synthetic data only (it runs, saves, loads in a fresh process, and goes
-  NORMAL to ALERT to NORMAL). Accuracy on the real dataset is only known after step 2.
+- Tested end to end on synthetic data only (it runs, saves, loads in a fresh process, passes the
+  demo check, restarts windows after gaps and holds state on unreliable readings). Accuracy on the real dataset is only known after step 2.
 - The dataset's labels are per period, not per minute, so window labels are approximate.
 - The demo bands are simulated; a stress level is a model estimate, not a diagnosis.
 - After the hackathon: fine-tune per hospital with real band data and one-tap stress check-ins.
