@@ -17,15 +17,35 @@ Still binary: NORMAL vs ALERT (= sustained high stress). The website shows ALERT
 "moderate"; on the dashboard, Limited/amber comes from workload plus stress, not from a model label.
 
 ### Review fixes (after an external review)
-- Unreliable readings (out-of-distribution guard) now **freeze** the state: they never raise or clear ALERT.
+- Unreliable readings (out-of-distribution guard) need **stronger evidence both ways**: +0.15 probability to
+  raise ALERT and 0.15 lower to clear it. (Freezing the state was tried first, but the guard flags the
+  simulated bands as atypical, so nothing could ever alert or clear.)
 - A gap longer than 5 s in live readings restarts the 60 s window instead of joining data across the gap.
 - Every setting that affects features (`iqr_floor`, `z_clip`, sampling, window, calibration) is restored
   from the trained artifact.
 - About 20% of nurses are held out completely; model choice and threshold use only the others, and the
   held-out score is the one to report.
 - The demo check now requires: no ALERT while calm, ALERT during the stress period, NORMAL at the end.
-- Calibration assumes the nurse is calm for the first 5 minutes. Training skips sessions whose calibration
-  is mostly high stress; on the website the simulated bands always calibrate calm.
+- Calibration assumes the nurse is calm for the first 5 minutes; the website's simulated bands always do.
+
+### First Kaggle run failed (fixed)
+Real data: 9.6 M rows, 15 nurses, **75% of rows labelled high (2)**, and most recordings are one label
+throughout. v2.0 calibrated each session on its own first 5 minutes and skipped sessions that started
+stressed, so 161 of 209 sessions were dropped and only 0.1% of windows were HIGH; a CV fold then had one
+class and LogisticRegression stopped.
+
+Now:
+- **Baseline:** every session is compared with the nurse's most recent *earlier* calm data (label 0, from
+  before that session): causal, and the same rule for calm and stressed sessions, so the baseline source
+  cannot give the label away (the notebook stops if it ever does). Sessions before a nurse's first calm
+  recording are skipped and counted.
+- **Diagnostics** at every stage: labels per nurse, label share before/after resampling, session lengths and
+  label mix, skip reasons, windows per nurse and class.
+- **Fail fast** before training: at least 200 windows and 4 nurses per class, a held-out nurse group with
+  both classes (at least 50 each), and every cross-validation fold must contain both classes, or the
+  notebook stops with the counts. Folds are never skipped and no samples are invented.
+- **Class-aware, nurse-grouped splits:** StratifiedGroupKFold for both the held-out group and the folds.
+- The notebook reports how often the reliability guard fires on the simulated demo band.
 
 ## Files (folder `model/`)
 
@@ -36,8 +56,9 @@ Still binary: NORMAL vs ALERT (= sustained high stress). The website shows ALERT
 ## Steps
 
 1. **Kaggle:** New Notebook, then File, Import notebook, and pick `NurseCare_Stress_Model_v2.ipynb`.
-   Add input: dataset *Nurse Stress Prediction Wearable Sensors*. Check `DATA_PATH` in cell 2 matches the
-   file's path in the right-hand panel. **Run all**.
+   Add your dataset (`nafisshakir/nursecare-stress-training-dataset`). `DATA_PATH` in cell 2 is already set to
+   `/kaggle/input/datasets/nafisshakir/nursecare-stress-training-dataset/merged_data.csv`; check it matches the
+   Input panel. **Run all**. If it stops with "Not enough data" or "Fold lacks a class", send the printed tables.
 2. **Read the results (section 5):** use the **HELD-OUT** line. Good signs are `roc_auc` 0.75 or more and a
    clear gap between `mean_p_normal` and `mean_p_high`. Section 7 must print `DEMO CHECK: PASSED`. Section 7 must print
    `Raised ALERT during stress: True | back to NORMAL at the end: True`.
