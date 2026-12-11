@@ -18,7 +18,7 @@ export interface FcmMessage {
   android: {
     priority: "HIGH" | "NORMAL";
     notification: {
-      channel_id: "urgent" | "default";
+      channel_id: "urgent" | "default"; sound: "default";
       icon: "ic_stat_notify";
       color: string;
       tag: string;
@@ -61,7 +61,7 @@ export function buildPushMessages(
       android: {
         priority: urgent ? "HIGH" : "NORMAL",
         notification: {
-          channel_id: urgent ? "urgent" : "default",
+          channel_id: urgent ? "urgent" : "default", sound: "default",
           icon: "ic_stat_notify",
           color: BRAND_COLOR,
           tag: notificationId,

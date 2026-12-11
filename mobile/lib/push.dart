@@ -30,15 +30,24 @@ class PushService {
   /// A push arrived while the app was open: refresh the inbox.
   Stream<void> get received => _received.stream;
 
-  static const _urgent = AndroidNotificationChannel('urgent', 'Urgent messages',
-      description: 'Urgent and critical messages from supervisors',
-      importance: Importance.max,
-      enableVibration: true,
-      enableLights: true,
-      ledColor: _brand);
+  static const _urgent = AndroidNotificationChannel(
+    'urgent',
+    'Urgent messages',
+    description: 'Urgent and critical messages from supervisors',
+    importance: Importance.max,
+    playSound: true,
+    enableVibration: true,
+    enableLights: true,
+    ledColor: _brand,
+  );
   static const _brand = Color(0xFF005859);
-  static const _default = AndroidNotificationChannel('default', 'Messages',
-      description: 'Messages from supervisors', importance: Importance.defaultImportance);
+  static const _default = AndroidNotificationChannel(
+    'default',
+    'Messages',
+    description: 'Messages from supervisors',
+    playSound: true,
+    importance: Importance.defaultImportance,
+  );
 
   Future<void> init() async {
     try {
@@ -49,12 +58,17 @@ class PushService {
     }
     available = true;
     await _local.initialize(
-      settings: const InitializationSettings(android: AndroidInitializationSettings('ic_stat_notify')),
+      settings: const InitializationSettings(
+        android: AndroidInitializationSettings('ic_stat_notify'),
+      ),
       onDidReceiveNotificationResponse: (r) {
         if (r.payload != null) _opened.add(r.payload!);
       },
     );
-    final android = _local.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    final android = _local
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
     await android?.createNotificationChannel(_urgent);
     await android?.createNotificationChannel(_default);
 
@@ -70,15 +84,20 @@ class PushService {
         title: n.title,
         body: n.body,
         notificationDetails: NotificationDetails(
-          android: AndroidNotificationDetails(channel.id, channel.name,
-              channelDescription: channel.description,
-              importance: channel.importance,
-              priority: urgent ? Priority.max : Priority.defaultPriority,
-              icon: 'ic_stat_notify',
-              color: _brand,
-              tag: id,
-              category: AndroidNotificationCategory.message,
-              styleInformation: BigTextStyleInformation(n.body ?? '')),
+          android: AndroidNotificationDetails(
+            channel.id,
+            channel.name,
+            channelDescription: channel.description,
+            importance: channel.importance,
+            priority: urgent ? Priority.max : Priority.defaultPriority,
+            icon: 'ic_stat_notify',
+            color: _brand,
+            tag: id,
+            playSound: true,
+            enableVibration: true,
+            category: AndroidNotificationCategory.message,
+            styleInformation: BigTextStyleInformation(n.body ?? ''),
+          ),
         ),
         payload: id,
       );

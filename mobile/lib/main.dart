@@ -37,14 +37,62 @@ class NurseCareApp extends StatelessWidget {
       title: 'NurseCare Monitor',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: brandTeal, primary: brandTeal),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: brandTeal,
+          primary: brandTeal,
+        ),
         useMaterial3: true,
+        scaffoldBackgroundColor: const Color(0xFFF3F7F5),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Color(0xFFF3F7F5),
+          foregroundColor: brandInk,
+          centerTitle: false,
+          elevation: 0,
+        ),
+        cardTheme: CardThemeData(
+          elevation: 0,
+          color: Colors.white,
+          margin: EdgeInsets.zero,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+            side: const BorderSide(color: Color(0xFFDCE8E3)),
+          ),
+        ),
+        navigationBarTheme: const NavigationBarThemeData(
+          backgroundColor: Colors.white,
+          indicatorColor: Color(0xFFD7EEE7),
+          height: 76,
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: Colors.white,
+          contentPadding: const EdgeInsets.all(18),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(48, 52),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+          ),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(48, 52),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+          ),
+        ),
       ),
       home: StreamBuilder<AuthState>(
         stream: Supabase.instance.client.auth.onAuthStateChange,
         builder: (context, _) {
           final session = Supabase.instance.client.auth.currentSession;
-          return session == null ? const SignInScreen() : HomeScreen(key: ValueKey(session.user.id));
+          return session == null
+              ? const SignInScreen()
+              : HomeScreen(key: ValueKey(session.user.id));
         },
       ),
     );
@@ -56,13 +104,15 @@ class _ConfigMissing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const MaterialApp(
-        home: Scaffold(
-          body: Center(
-            child: Padding(
-              padding: EdgeInsets.all(24),
-              child: Text('Build configuration missing. Run with --dart-define-from-file=config/app.json'),
-            ),
+    home: Scaffold(
+      body: Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Text(
+            'Build configuration missing. Run with --dart-define-from-file=config/app.json',
           ),
         ),
-      );
+      ),
+    ),
+  );
 }
