@@ -47,7 +47,7 @@ interface NavItem {
   to: string;
   label: string;
   icon: typeof LayoutDashboard;
-  badge?: string | number;
+  badge?: string | number | undefined;
   highlight?: boolean;
 }
 
@@ -371,7 +371,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
             <div className={cn("flex items-center", isCollapsed ? "justify-center flex-col gap-1.5" : "justify-between gap-2")}>
               <div className="flex items-center gap-2 min-w-0">
                 <div className="grid h-7 w-7 place-items-center rounded-full bg-[var(--lg-tealbg)] text-[11px] font-bold text-[var(--lg-teal)] shrink-0">
-                  {user?.full_name ? user.full_name[0].toUpperCase() : "S"}
+                  {user?.full_name ? user.full_name.charAt(0).toUpperCase() : "S"}
                 </div>
                 {!isCollapsed && (
                   <div className="min-w-0 flex-1">

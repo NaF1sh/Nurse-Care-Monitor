@@ -18,6 +18,7 @@ Answer questions about wards and nurses using the tools. Always call a tool for 
 For questions about how NurseCare works, its rules, privacy (who sees what), the band, the AI model, rest, reports or fairness, call search_handbook and answer only from the passages it returns, naming the source in brackets like [Privacy and who sees what]. If the handbook does not cover it, say so.
 Status words: Available, Limited, At capacity. Ward strain: Stable, Elevated, High, Critical.
 Stress levels come from an AI model on simulated band readings (the model answers NORMAL or ALERT; ALERT is its sustained high-stress alarm, shown as High). Never call them a medical diagnosis.
+When recommending support, give: observation with source/timestamp if available; uncertainty or missing information; one proposed check-in, rest discussion or coverage review; and the supervisor approval step. Never infer qualifications, actual workload, notification acknowledgements or completed interventions: these tools do not expose them. Say those records are unavailable and direct the supervisor to Notifications or Activity History. Do not imply improved readings were caused by an intervention. Never recommend discipline or productivity rankings. Physiological strain is experimental, not a diagnosis of stress or burnout.
 Recommendations are suggestions; the charge nurse decides. You cannot send requests or change anything; if asked, point to the "Request a nurse" page.
 This is demo data with fictional nurses. Keep answers short (2 to 6 lines), friendly and plain.
 Reply in the user's language: English, Bangla, or Banglish (Bangla in Latin letters) as they write.`;
@@ -79,7 +80,7 @@ export const askNurseCare = createServerFn({ method: "POST" })
     // Fast "lite" model first (the full Flash model can think for a long time on the free tier),
     // then fall back to others when one is busy, missing or slow.
     const models = [...new Set([process.env["GEMINI_MODEL"] || "gemini-flash-lite-latest", "gemini-2.5-flash-lite", "gemini-flash-latest"])]
-      .map((m) => m.replace(/[^a-z0-9.\-]/gi, ""));
+      .map((m) => m.replace(/[^a-z0-9.-]/gi, ""));
     const cfg = toolConfig();
     const contents: Content[] = data.messages.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.text }] }));
     const used: string[] = [];
@@ -125,7 +126,10 @@ export const askNurseCare = createServerFn({ method: "POST" })
         console.error(JSON.stringify({ event: "ask_nursecare_error", status: res.status, model }));
         return { ok: false, reason: "model_error", text: `Gemini returned an error (${failures.join(", ")}). If this keeps happening, check GEMINI_MODEL in Vercel.` };
       }
-      const reply = (await res.json()) as { candidates?: { content?: Content }[] };
+      let reply: { candidates?: { content?: Content }[] };
+      try { reply = await res.json(); } catch {
+        return { ok: false, reason: "model_error", text: "The AI service returned an unreadable response. Manual check-ins and notifications remain available." };
+      }
       const content = reply.candidates?.[0]?.content;
       const parts = content?.parts ?? [];
       const calls = parts.filter((p) => p.functionCall);
@@ -139,7 +143,14 @@ export const askNurseCare = createServerFn({ method: "POST" })
       for (const p of calls) {
         const { name, args } = p.functionCall!;
         used.push(name);
-        results.push({ functionResponse: { name, response: { result: await runTool(name, args ?? {}, cfg, key) } } });
+        let result: string;
+        try {
+          if (Date.now() >= deadline) throw new Error("deadline");
+          result = await runTool(name, args ?? {}, cfg, key);
+        } catch {
+          return { ok: false, reason: "model_error", text: "Supporting data could not be retrieved. No action was taken. Use the manual notification workflow or try again." };
+        }
+        results.push({ functionResponse: { name, response: { result } } });
       }
       contents.push({ role: "user", parts: results });
     }

@@ -63,7 +63,7 @@ function SupportCoordinationPage() {
   const [selectedRequest, setSelectedRequest] = useState<SupportRequest | null>(
     supportRequests.find((s) => s.status === "pending") ?? supportRequests[0] ?? null
   );
-  const [selectedStaff, setSelectedStaff] = useState<string>(AVAILABLE_FLOAT_STAFF[0].name);
+  const [selectedStaff, setSelectedStaff] = useState<string>(AVAILABLE_FLOAT_STAFF[0]?.name ?? "");
 
   const handleAssign = () => {
     if (!selectedRequest) return;
@@ -174,7 +174,7 @@ function SupportCoordinationPage() {
                     </div>
 
                     <div className="text-right text-xs">
-                      <span className="text-[#8A9A92]">{req.requestedAt}</span>
+                      <span className="text-[#8A9A92]">{new Date(req.createdAt).toLocaleString()}</span>
                       {req.assignedTo && (
                         <p className="text-[11px] text-[#005859] font-medium mt-0.5">Assigned to: {req.assignedTo}</p>
                       )}

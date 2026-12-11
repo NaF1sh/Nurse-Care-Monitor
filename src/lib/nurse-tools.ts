@@ -12,7 +12,7 @@ type HistoryRow = { code: string; at: string; phase: string; stress_level: strin
 async function rest<T>(cfg: ToolConfig, path: string): Promise<T | null> {
   if (!cfg.supabaseUrl || !cfg.supabaseKey) return null;
   try {
-    const r = await fetch(`${cfg.supabaseUrl}/rest/v1/${path}`, { headers: { apikey: cfg.supabaseKey, Authorization: `Bearer ${cfg.supabaseKey}` } });
+    const r = await fetch(`${cfg.supabaseUrl}/rest/v1/${path}`, { headers: { apikey: cfg.supabaseKey, Authorization: `Bearer ${cfg.supabaseKey}` }, signal: AbortSignal.timeout(8_000) });
     return r.ok ? ((await r.json()) as T) : null;
   } catch { return null; }
 }
@@ -22,7 +22,7 @@ const bandRows = async (cfg: ToolConfig) => (await rest<BandRow[]>(cfg, "demo_ba
 /** Demo shift with the live band nurses' AI stress applied (same rule as the website). */
 async function currentTeam(cfg: ToolConfig): Promise<{ team: NurseState[]; band: BandRow[]; live: boolean }> {
   const band = await bandRows(cfg);
-  const byName = new Map(band.filter((b) => b.stress_level).map((b) => [b.name, b]));
+  const byName = new Map(band.filter((b) => b.stress_level && b.result_at && Number.isFinite(Date.parse(b.result_at)) && Date.now() - Date.parse(b.result_at) >= 0 && Date.now() - Date.parse(b.result_at) < 5 * 60_000).map((b) => [b.name, b]));
   const order = { normal: 0, moderate: 1, high: 2 } as const;
   const team = demoShift().map((n) => {
     const b = byName.get(n.name);
@@ -46,7 +46,7 @@ export type Need = keyof typeof NEEDS;
 const short = (name: string) => name.replace("Demo Nurse ", "");
 const wardsOf = (team: NurseState[]) => [...new Set(team.map((n) => n.ward))];
 const findWard = (team: NurseState[], w: string) => wardsOf(team).find((x) => x.toLowerCase() === w.trim().toLowerCase().replace(/ ward$/, ""));
-export const DEMO_NOTE = "Demo data: fictional nurses. Five of them (Ayesha, Rahim, Fatema, Karim, Salma) wear a simulated band whose readings are scored by the AI model every minute.";
+export const DEMO_NOTE = "Demo data: fictional nurses. Five of them (Ayesha, Rahim, Fatema, Karim, Salma) wear a simulated band whose readings are submitted to the experimental AI model. Workload is scripted. Missing or stale band results use the fictional shift scenario, not current measurements.";
 
 export async function getWardStatus(cfg: ToolConfig): Promise<string> {
   const { team, live } = await currentTeam(cfg);
@@ -67,10 +67,10 @@ export async function listNurses(cfg: ToolConfig, ward?: string): Promise<string
   const { team, band } = await currentTeam(cfg);
   const w = ward ? findWard(team, ward) : undefined;
   if (ward && !w) return `Unknown ward "${ward}". Wards: ${wardsOf(team).join(", ")}.`;
-  const banded = new Set(band.filter((b) => b.stress_level).map((b) => b.name));
+  const banded = new Set(band.filter((b) => b.stress_level && b.result_at && Number.isFinite(Date.parse(b.result_at)) && Date.now() - Date.parse(b.result_at) >= 0 && Date.now() - Date.parse(b.result_at) < 5 * 60_000).map((b) => b.name));
   const rows = team.filter((n) => n.onDuty && (!w || n.ward === w)).map((n) => {
     const c = computeCapacity(n);
-    const tags = [banded.has(n.name) ? "live band" : null, isProtected(n) ? "resting" : null].filter(Boolean).join(", ");
+    const tags = [banded.has(n.name) ? "simulated band; verify timestamp" : null, isProtected(n) ? "resting" : null].filter(Boolean).join(", ");
     return `- ${short(n.name)} (${n.ward}): ${STATUS[c.colour]}${tags ? ` [${tags}]` : ""}. ${c.reasons.slice(0, 3).join("; ") || "normal stress, light workload"}`;
   });
   return [...rows, "", DEMO_NOTE].join("\n");
@@ -108,7 +108,7 @@ export async function getBandHistory(cfg: ToolConfig, nurse: string, minutes = 6
   const last = preds.at(-1);
   return [
     `${short(b.name)} (${b.ward}), last ${mins} min: ${preds.length} AI results.`,
-    `Time in each model state (minutes): ${Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(", ")}.`,
+    `Recorded results in each model state (counts, not minutes): ${Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(", ")}.`,
     last ? `Latest: ${last.model_state} at ${time(last.at)}.` : "Still calibrating.",
     "", "When the model's state changed:", ...changes,
     "", "Model states: NORMAL, or ALERT (the model's sustained high-stress alarm, shown as High). These are model outputs on simulated readings, not a diagnosis.",

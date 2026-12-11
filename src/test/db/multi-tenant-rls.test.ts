@@ -97,6 +97,7 @@ beforeAll(async () => {
   await db.exec(sql("drizzle/migrations/0001_multi_hospital_foundation.sql"));
   await db.exec(sql("drizzle/migrations/0002_nurse_notifications.sql"));
   await db.exec(sql("supabase/tests/multi-tenant-fixtures.sql"));
+  await db.exec(sql("drizzle/migrations/0008_support_interventions.sql"));
 }, 120_000);
 afterAll(async () => {
   await db?.close();
@@ -809,5 +810,46 @@ describe("24 nurse notifications and push devices", () => {
       );
     });
     expect(leaked).toEqual([{ c: 0 }]);
+  });
+});
+
+
+describe("approved support interventions", () => {
+  const requestId = "90000000-0000-4000-8000-000000000001";
+  const approve = (nurse = N(4), prediction = "NULL", note = "Please discuss a supported break.") =>
+    `SELECT approve_support_intervention('${requestId}', '${nurse}', ${prediction}, 'recommend_rest', '${note}') AS id`;
+
+  it("atomically records support and one inbox message, safely replaying approval", async () => {
+    await as(USER.aIcuSup, async (q, switchTo) => {
+      const first = await q(approve());
+      expect(await q(approve())).toEqual(first);
+      expect(await q(`SELECT count(*)::int c FROM manual_actions WHERE intervention_request_id = '${requestId}'`)).toEqual([{ c: 1 }]);
+      expect(await q(`SELECT count(*)::int c FROM nurse_notifications WHERE id = '${first[0].id}'`)).toEqual([{ c: 1 }]);
+      await fails(q, approve(N(4), "NULL", "Different instruction"), /different support details/);
+      await switchTo(USER.aNurse1);
+      await q(`SELECT respond_to_notification('${first[0].id}', 'acknowledged')`);
+      await switchTo(USER.aIcuSup);
+      expect(await q(`SELECT response FROM nurse_notifications WHERE id = '${first[0].id}'`)).toEqual([{ response: "acknowledged" }]);
+    });
+  });
+
+  it("rejects cross-hospital, nurse and unauthorized department callers", async () => {
+    for (const actor of [USER.bAdmin, USER.aNurse1, USER.aErSup]) {
+      await expect(as(actor, (q) => q(approve()))).rejects.toThrow(/Not allowed/);
+    }
+    await expect(as("anon", (q) => q(approve()))).rejects.toThrow(/permission denied/);
+  });
+
+  it("rejects a stale prediction and another nurse's prediction", async () => {
+    await expect(as(USER.aIcuSup, (q) => q(approve(N(4), `'${P(4)}'`)),
+      `UPDATE predictions SET created_at = now() - interval '10 minutes' WHERE id = '${P(4)}'`)).rejects.toThrow(/stale/);
+    await expect(as(USER.aIcuSup, (q) => q(approve(N(4), `'${P(9)}'`)))).rejects.toThrow(/stale/);
+  });
+
+  it("rejects invalid predictions without creating either record", async () => {
+    await as(USER.aIcuSup, async (q) => {
+      await fails(q, approve(N(4), `'${P(999)}'`), /stale, superseded or unavailable/);
+      expect(await q(`SELECT count(*)::int c FROM manual_actions WHERE intervention_request_id = '${requestId}'`)).toEqual([{ c: 0 }]);
+    });
   });
 });

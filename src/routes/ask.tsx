@@ -63,7 +63,7 @@ function AskPage() {
     <AppShell title="Ask NurseCare">
       <header className="mb-5">
         <h1 className="flex items-center gap-2 text-2xl font-semibold text-[var(--lg-ink)]"><Sparkles className="h-6 w-6 text-[var(--lg-teal)]" /> Ask NurseCare</h1>
-        <p className="mt-1 text-sm text-[var(--lg-muted)]">Ask about wards and nurses in plain words: English, Bangla or Banglish. Answers come from live NurseCare data, worked out by an AI assistant (Google Gemini).</p>
+        <p className="mt-1 text-sm text-[var(--lg-muted)]">Ask about wards and nurses in plain words: English, Bangla or Banglish. Answers use fictional shift data and available model results on simulated readings (Google Gemini). Workload is scripted; this is not a live hospital copilot.</p>
       </header>
 
       {!isDemoMode ? (
