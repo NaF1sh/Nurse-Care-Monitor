@@ -4,7 +4,7 @@
 import { RECOVERY_BUFFER_MINUTES, SAFE_PATIENT_LOAD } from "./capacity";
 import { ANSWER_TIMEOUT_MS, MAX_ATTEMPTS } from "./auto-assign";
 
-export const KNOWLEDGE_VERSION = "2026-12-11.1";
+export const KNOWLEDGE_VERSION = "2026-12-11.2";
 
 export interface KnowledgeDoc { id: string; title: string; body: string }
 
@@ -48,7 +48,7 @@ If the band is taken off or stops sending, the system shows "no data", never "fi
 First the AI records a period of calm signals as her personal baseline. Everyone's normal heart rate is different, so a nurse is compared with herself, not with an average person. Until calibration is complete, no stress result is shown.
 
 ## Stress results every minute
-After calibration, the AI checks the latest window of signals about every minute. Its states are NORMAL, ALERT (an early warning) and HIGH_STRESS. NurseCare shows ALERT as moderate stress and HIGH_STRESS as high stress.
+After calibration, the AI checks the latest window of signals about every minute. The model answers NORMAL or ALERT. ALERT is its alarm for sustained high stress, and NurseCare shows it as high stress.
 
 ## Not a diagnosis
 Stress levels are estimates from a model, not a medical diagnosis. The model learned the human stress response from general stress research data and was checked against real hospital nurses.

@@ -51,8 +51,8 @@ describe("public Gradio connection", () => {
     expect(fetchMock.mock.calls.every((call) => !("Authorization" in call[1].headers))).toBe(true);
     expect(JSON.parse(fetchMock.mock.calls[0]?.[1].body)).toEqual({ data: [] });
   });
-  it("shows the model's ALERT early warning as moderate and keeps its state and probability", () => {
-    expect(parsePredictResponse({ state: "ALERT", high_stress_probability: 0.536512095348628 })).toMatchObject({ state: "ALERT", high_stress_probability: 0.536512095348628, stress_level: "moderate" });
+  it("shows the model's ALERT (its high-stress alarm) as high and keeps its state and probability", () => {
+    expect(parsePredictResponse({ state: "ALERT", high_stress_probability: 0.536512095348628 })).toMatchObject({ state: "ALERT", high_stress_probability: 0.536512095348628, stress_level: "high" });
   });
   it("still leaves labels it does not know as unknown", () => {
     expect(parsePredictResponse({ state: "SOMETHING_NEW" })).toMatchObject({ stress_level: "unknown" });

@@ -108,13 +108,14 @@ export function validatePredictInput(input: PredictInput): PredictInput {
 }
 
 /**
- * Map the model's state label. The model's ladder is NORMAL -> ALERT -> HIGH_STRESS; ALERT is its
- * early warning and is shown as "moderate" (team decision, 2026-12-10). Other labels stay "unknown".
+ * Map the model's state label. The deployed engine is binary (NORMAL vs HIGH_STRESS) and reports
+ * its sustained high-stress alarm as "ALERT", so ALERT is shown as "high" (team decision,
+ * 2026-12-11, after reading the Space's inference engine). Other labels stay "unknown".
  */
 export function mapState(state: unknown): StressLevel {
   const s = String(state ?? "").toUpperCase().trim();
   if (s === "HIGH_STRESS" || s === "HIGH") return "high";
-  if (s === "ALERT") return "moderate";
+  if (s === "ALERT") return "high";
   if (s === "NORMAL") return "normal";
   return "unknown";
 }

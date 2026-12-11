@@ -16,8 +16,8 @@ export const Route = createFileRoute("/bands")({
 const NURSE_COLOR: Record<string, string> = { "N-001": "#CF6F6A", "N-002": "#E2A23B", "N-003": "#5FAE85", "N-004": "#3F6E8A", "N-005": "#9A7BC4" };
 const LEVEL: Record<string, { label: string; chip: string }> = {
   normal: { label: "Normal", chip: "bg-[var(--lg-okbg)] text-[var(--lg-okt)]" },
-  moderate: { label: "Early warning (ALERT)", chip: "bg-[var(--lg-warnbg)] text-[var(--lg-warnt)]" },
-  high: { label: "High", chip: "bg-[var(--lg-badbg)] text-[var(--lg-badt)]" },
+  moderate: { label: "Moderate", chip: "bg-[var(--lg-warnbg)] text-[var(--lg-warnt)]" },
+  high: { label: "High (ALERT)", chip: "bg-[var(--lg-badbg)] text-[var(--lg-badt)]" },
 };
 const LEVEL_Y: Record<string, number> = { normal: 1, moderate: 2, high: 3 };
 const RANGES = [30, 90, 360] as const;
@@ -121,7 +121,8 @@ function BandsPage() {
           const restLeft = rest?.rest_until ? Math.max(0, Date.parse(rest.rest_until) - now) : 0;
           const pts = (byCode.get(r.code) ?? []).map((p) => ({
             t: Date.parse(p.at), hr: p.avg_hr, eda: p.avg_eda,
-            level: p.phase === "prediction" && p.stress_level ? (LEVEL_Y[p.stress_level] ?? null) : null,
+            // Older rows stored the model's ALERT as moderate; ALERT always means its high-stress alarm.
+            level: p.phase === "prediction" && p.stress_level ? (p.model_state === "ALERT" ? 3 : LEVEL_Y[p.stress_level] ?? null) : null,
           }));
           const lv = r.stress_level ? LEVEL[r.stress_level] : null;
           const lastPt = (byCode.get(r.code) ?? []).at(-1);
@@ -174,7 +175,7 @@ function BandsPage() {
                 <p className="mt-6 mb-4 text-center text-xs text-[var(--lg-faint)]">No graph data yet.</p>
               ) : (
                 <div className="mt-2 grid grid-cols-1 gap-1">
-                  <MiniChart title="AI stress level (model result)" data={pts} dataKey="level" color={NURSE_COLOR[r.code]!} domain={[0.5, 3.5]} ticks={[1, 2, 3]} fmt={(v) => ["", "Normal", "Alert", "High"][v] ?? ""} step />
+                  <MiniChart title="AI stress level (model result)" data={pts} dataKey="level" color={NURSE_COLOR[r.code]!} domain={[0.5, 3.5]} ticks={[1, 2, 3]} fmt={(v) => ["", "Normal", "Moderate", "High"][v] ?? ""} step />
                   <MiniChart title="AI high-stress probability (%)" data={(byCode.get(r.code) ?? []).map((p) => ({ t: Date.parse(p.at), p: p.high_stress_probability == null ? null : Math.round(p.high_stress_probability * 100) }))} dataKey="p" color={NURSE_COLOR[r.code]!} domain={[0, 100]} />
                   <MiniChart title="Heart rate sent (bpm, avg per minute)" data={pts} dataKey="hr" color="#CF6F6A" />
                   <MiniChart title="Skin conductance / EDA sent (µS)" data={pts} dataKey="eda" color="#3F6E8A" />
