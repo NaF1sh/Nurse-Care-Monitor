@@ -43,7 +43,8 @@ class Config:
     target_hz: float = 4.0
     window_seconds: float = 60.0
     stride_seconds: float = 15.0          # one decision per stride once the window is full
-    calibration_minutes: float = 5.0      # personal baseline length (the website reads this from /health)
+    calibration_minutes: float = 5.0      # personal baseline length (the website reads this from /health);
+                                          # the nurse should be calm then, or the baseline is too high
     # live alert logic
     ema_alpha: float = 0.5                # per decision, not per sample
     persistence_windows: int = 2          # decisions in a row above threshold to raise ALERT
@@ -54,6 +55,8 @@ class Config:
     iqr_floor: Dict[str, float] = field(default_factory=lambda: {"EDA": 0.05, "HR": 2.0, "TEMP": 0.05, "ACC_MAG": 0.02})
     z_clip: float = 20.0
     epsilon: float = 1e-6
+    # live data quality
+    max_sample_gap_seconds: float = 5.0   # a longer gap restarts the 60 s window (no stitched windows)
 
     @property
     def window_samples(self) -> int:
@@ -169,9 +172,10 @@ class ClassicalStressInferenceEngine:
         self.cfg = cfg or CFG
         trained = self.artifact.get("config", {})
         # Features must be computed exactly as in training.
-        for key in ("target_hz", "window_seconds", "calibration_minutes"):
+        # Everything that affects features is restored from training; alert-logic settings may differ.
+        for key in ("target_hz", "window_seconds", "calibration_minutes", "z_clip", "epsilon", "iqr_floor"):
             if key in trained:
-                setattr(self.cfg, key, trained[key])
+                setattr(self.cfg, key, dict(trained[key]) if key == "iqr_floor" else trained[key])
         self.feature_names: List[str] = list(self.artifact["feature_names"])
         self.model = self.artifact["model"]
         self.ood_guard = self.artifact.get("ood_guard")
@@ -208,6 +212,12 @@ class ClassicalStressInferenceEngine:
             return {"calibration_status": "calibrating", "seconds_remaining": max(0.0, calib_s - elapsed)}
 
         n = self.cfg.window_samples
+        buf = st["window_buffer"]
+        if buf and (timestamp - buf[-1][0]).total_seconds() > self.cfg.max_sample_gap_seconds:
+            # Missing data: start a fresh window instead of joining readings across the gap.
+            buf.clear()
+            st["since_decision"] = 0
+            st["last_result"] = None
         st["window_buffer"].append((timestamp, sample))
         if len(st["window_buffer"]) > n:
             del st["window_buffer"][: len(st["window_buffer"]) - n]
@@ -231,7 +241,10 @@ class ClassicalStressInferenceEngine:
         st["ema"] = prob if st["ema"] is None else a * prob + (1 - a) * st["ema"]
         sm = float(st["ema"])
         alert_now = False
-        if st["state"] == "NORMAL":
+        if is_ood:
+            # Unreliable pattern: keep the current state, do not count towards raising or clearing.
+            pass
+        elif st["state"] == "NORMAL":
             st["consecutive_high"] = st["consecutive_high"] + 1 if sm >= self.alert_threshold else 0
             if st["consecutive_high"] >= self.cfg.persistence_windows:
                 last = st["last_alert_time"]
@@ -263,6 +276,4 @@ class ClassicalStressInferenceEngine:
 
 
 def config_dict(cfg: Config = CFG) -> dict:
-    d = asdict(cfg)
-    d.pop("iqr_floor", None)
-    return d
+    return asdict(cfg)

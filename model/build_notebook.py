@@ -39,7 +39,7 @@ import joblib
 from sklearn.ensemble import HistGradientBoostingClassifier, IsolationForest
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import average_precision_score, matthews_corrcoef, roc_auc_score, confusion_matrix
-from sklearn.model_selection import GroupKFold
+from sklearn.model_selection import GroupKFold, GroupShuffleSplit
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 import stress_engine as se
@@ -130,7 +130,9 @@ print(f"{len(y):,} windows from {len(set(sessions)):,} sessions ({skipped} skipp
       f"{y.mean()*100:.1f}% HIGH, {len(FEATURES)} features, {time.time()-t0:.0f}s")
 ''')
 
-md("## 5. Leave-nurses-out evaluation (no nurse is in both train and test)")
+md("""## 5. Leave-nurses-out evaluation (no nurse is in both train and test)
+About 20% of nurses are held out completely. Model choice and threshold use cross-validation on the
+other nurses only; the held-out nurses give the final, unbiased score.""")
 code('''
 def make_models():
     return {
@@ -139,11 +141,15 @@ def make_models():
         "logreg": make_pipeline(StandardScaler(), LogisticRegression(C=0.5, class_weight="balanced", max_iter=2000)),
     }
 
-n_splits = min(5, len(np.unique(groups)))
-oof = {k: np.zeros(len(y)) for k in make_models()}
-for fold, (tr, te) in enumerate(GroupKFold(n_splits=n_splits).split(Xf, y, groups)):
+dev_idx, hold_idx = next(GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=SEED).split(Xf, y, groups))
+print(f"Development nurses: {len(np.unique(groups[dev_idx]))}, held-out nurses: {sorted(np.unique(groups[hold_idx]))}")
+Xd, yd, gd = Xf[dev_idx], y[dev_idx], groups[dev_idx]
+
+n_splits = min(5, len(np.unique(gd)))
+oof = {k: np.zeros(len(yd)) for k in make_models()}
+for fold, (tr, te) in enumerate(GroupKFold(n_splits=n_splits).split(Xd, yd, gd)):
     for name, m in make_models().items():
-        m.fit(Xf[tr], y[tr]); oof[name][te] = m.predict_proba(Xf[te])[:, 1]
+        m.fit(Xd[tr], yd[tr]); oof[name][te] = m.predict_proba(Xd[te])[:, 1]
     print(f"fold {fold+1}/{n_splits} done")
 oof["ensemble"] = (oof["hgb"] + oof["logreg"]) / 2
 
@@ -154,15 +160,30 @@ def best_threshold(y, p):
 
 report = {}
 for name, p in oof.items():
-    th, mcc = best_threshold(y, p)
-    report[name] = {"roc_auc": roc_auc_score(y, p), "pr_auc": average_precision_score(y, p),
+    th, mcc = best_threshold(yd, p)
+    report[name] = {"roc_auc": roc_auc_score(yd, p), "pr_auc": average_precision_score(yd, p),
                     "best_mcc": mcc, "threshold": th,
-                    "mean_p_normal": float(p[y == 0].mean()), "mean_p_high": float(p[y == 1].mean())}
+                    "mean_p_normal": float(p[yd == 0].mean()), "mean_p_high": float(p[yd == 1].mean())}
+print("Cross-validation on development nurses:")
 print(pd.DataFrame(report).T.round(3))
 CHOICE = max(report, key=lambda k: report[k]["pr_auc"])
 THRESHOLD = report[CHOICE]["threshold"]
 print(f"\\nChosen: {CHOICE}, threshold {THRESHOLD:.2f}")
-print("Confusion matrix at that threshold (rows = true NORMAL/HIGH):\\n", confusion_matrix(y, oof[CHOICE] >= THRESHOLD))
+
+# Final, unbiased check on nurses never used for choosing anything.
+dev_models = make_models()
+for m in dev_models.values(): m.fit(Xd, yd)
+ph = (np.mean([m.predict_proba(Xf[hold_idx])[:, 1] for m in dev_models.values()], axis=0)
+      if CHOICE == "ensemble" else dev_models[CHOICE].predict_proba(Xf[hold_idx])[:, 1])
+yh = y[hold_idx]
+two = len(np.unique(yh)) == 2
+HOLDOUT = {"roc_auc": float(roc_auc_score(yh, ph)) if two else float("nan"),
+           "pr_auc": float(average_precision_score(yh, ph)) if two else float("nan"),
+           "mcc_at_threshold": float(matthews_corrcoef(yh, ph >= THRESHOLD)),
+           "mean_p_normal": float(ph[yh == 0].mean()) if (yh == 0).any() else float("nan"),
+           "mean_p_high": float(ph[yh == 1].mean()) if (yh == 1).any() else float("nan")}
+print("\\nHELD-OUT nurses (report these numbers):", {k: round(v, 3) for k, v in HOLDOUT.items()})
+print("Confusion matrix (rows = true NORMAL/HIGH):\\n", confusion_matrix(yh, ph >= THRESHOLD))
 ''')
 
 md("""
@@ -172,11 +193,11 @@ around 0.5 to 0.6 for everyone, which is why it could not tell them apart in the
 """)
 code('''
 per_nurse = []
-for g_ in np.unique(groups):
-    m = groups == g_
-    if len(np.unique(y[m])) == 2:
-        per_nurse.append({"nurse": g_, "windows": int(m.sum()), "high_%": round(100 * y[m].mean(), 1),
-                          "roc_auc": round(roc_auc_score(y[m], oof[CHOICE][m]), 3)})
+for g_ in np.unique(gd):
+    m = gd == g_
+    if len(np.unique(yd[m])) == 2:
+        per_nurse.append({"nurse": g_, "windows": int(m.sum()), "high_%": round(100 * yd[m].mean(), 1),
+                          "roc_auc": round(roc_auc_score(yd[m], oof[CHOICE][m]), 3)})
 print(pd.DataFrame(per_nurse).sort_values("roc_auc").to_string(index=False))
 ''')
 
@@ -191,7 +212,7 @@ ood = make_pipeline(StandardScaler(), IsolationForest(n_estimators=200, contamin
 artifact = {
     "version": 2, "model": model, "feature_names": FEATURES, "threshold": THRESHOLD, "ood_guard": ood,
     "config": se.config_dict(CFG), "trained_at": pd.Timestamp.now("UTC").isoformat(),
-    "metrics": {k: {kk: float(vv) for kk, vv in v.items()} for k, v in report.items()}, "choice": CHOICE,
+    "metrics": {k: {kk: float(vv) for kk, vv in v.items()} for k, v in report.items()}, "holdout": HOLDOUT, "choice": CHOICE,
     "label_definition": "HIGH = at least 50% of a 60 s window labelled 2 (high stress); else NORMAL",
 }
 ART = OUT_DIR / "stress_model_v2.joblib"
@@ -237,8 +258,14 @@ for ts, v in demo_stream():
                          None if res.get("smoothed_probability") is None else round(res["smoothed_probability"], 2)))
 print("minute | status | state | smoothed probability   (stress inputs from minute 8 to 16, then rest)")
 for row in timeline: print(row)
-states = [s for (_, st, s, _) in timeline if st == "active"]
-print("\\nRaised ALERT during stress:", "ALERT" in states, "| back to NORMAL at the end:", states[-1] == "NORMAL" if states else None)
+# Stress inputs run from minute 8 to 16, then a 5-minute recovery; the stream ends at minute 28.
+before = [s for (m, st, s, _) in timeline if st == "active" and m < 8]
+during = [s for (m, st, s, _) in timeline if st == "active" and 9 <= m <= 17]
+end = [s for (m, st, s, _) in timeline if st == "active" and m >= 25]
+ok_quiet, ok_alert = "ALERT" not in before, "ALERT" in during
+ok_clear = bool(end) and all(s == "NORMAL" for s in end)
+print(f"\\nNo ALERT while calm: {ok_quiet} | ALERT during the stress period: {ok_alert} | NORMAL again at the end: {ok_clear}")
+print("DEMO CHECK:", "PASSED" if ok_quiet and ok_alert and ok_clear else "FAILED - do not upload this model")
 ''')
 
 md("""
