@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Watch } from "lucide-react";
 import { CartesianGrid, Legend, Line, LineChart, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AppShell } from "@/components/app-shell";
-import { useDemoBand, useDemoBandHistory, type DemoBandPoint } from "@/lib/queries";
+import { useDemoBand, useDemoBandHistory, useDemoRest, type DemoBandPoint } from "@/lib/queries";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
@@ -27,6 +27,7 @@ function BandsPage() {
   const { isDemoMode } = useStore();
   const [minutes, setMinutes] = useState<(typeof RANGES)[number]>(90);
   const state = useDemoBand(isDemoMode);
+  const rests = useDemoRest(isDemoMode);
   const hist = useDemoBandHistory(isDemoMode, minutes);
   const [now, setNow] = useState(0);
   useEffect(() => { setNow(Date.now()); const t = setInterval(() => setNow(Date.now()), 5000); return () => clearInterval(t); }, []);
@@ -104,6 +105,8 @@ function BandsPage() {
 
       <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         {rows.map((r) => {
+          const rest = rests.data?.find((x) => x.code === r.code);
+          const restLeft = rest?.rest_until ? Math.max(0, Date.parse(rest.rest_until) - now) : 0;
           const pts = (byCode.get(r.code) ?? []).map((p) => ({
             t: Date.parse(p.at), hr: p.avg_hr, eda: p.avg_eda,
             level: p.phase === "prediction" && p.stress_level ? (LEVEL_Y[p.stress_level] ?? null) : null,
@@ -128,6 +131,7 @@ function BandsPage() {
                   {age != null && <span className="text-[var(--lg-faint)]">{age < 90 ? `${age} s ago` : `${Math.round(age / 60)} min ago`}</span>}
                 </div>
               </div>
+              {restLeft > 0 && <p className="mt-3 text-xs text-[var(--lg-teal)]">Simulated recovery · {Math.ceil(restLeft / 60000)} min rest remaining. Inputs settle gradually; the AI decides the stress level.</p>}
               {pts.length < 2 ? (
                 <p className="mt-6 mb-4 text-center text-xs text-[var(--lg-faint)]">No graph data yet.</p>
               ) : (

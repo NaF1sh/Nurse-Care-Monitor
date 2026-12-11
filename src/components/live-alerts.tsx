@@ -1,9 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { AlertTriangle, BellRing, CheckCircle2, Info, Siren, Volume2, VolumeX, X } from "lucide-react";
 import { useEffect } from "react";
-import { dismissToast, loadMuted, setMuted, startDemoAlerts, stopDemoAlerts, useMuted, useToasts, type AlertLevel } from "@/lib/live-alerts";
+import { dismissToast, loadMuted, setMuted, useMuted, useToasts, type AlertLevel } from "@/lib/live-alerts";
 import { cn } from "@/lib/utils";
-import { applyServerBand, listenSimEvents } from "@/lib/sim-bridge";
+import { applyServerBand } from "@/lib/sim-bridge";
 import { useDemoBand } from "@/lib/queries";
 
 export const LEVEL_STYLE: Record<AlertLevel, { box: string; icon: typeof Info; label: string }> = {
@@ -16,11 +16,11 @@ export const LEVEL_STYLE: Record<AlertLevel, { box: string; icon: typeof Info; l
 /** Pop-up alerts in the corner of every page. Mounted once by AppShell. */
 export function LiveAlertToasts({ demo }: { demo: boolean }) {
   const toasts = useToasts();
-  useEffect(() => { loadMuted(); return listenSimEvents(); }, []);
+  useEffect(() => { loadMuted(); }, []);
   // Always-on band simulation results (demo only), on every page.
   const band = useDemoBand(demo);
   useEffect(() => { if (demo && band.data) applyServerBand(band.data); }, [demo, band.data]);
-  useEffect(() => { if (demo) startDemoAlerts(); else stopDemoAlerts(); }, [demo]);
+
   return (
     <div aria-live="polite" className="pointer-events-none fixed right-4 bottom-4 z-[80] flex w-[340px] max-w-[calc(100vw-2rem)] flex-col gap-2">
       {toasts.map((t) => {

@@ -19,7 +19,7 @@ import {
 } from "@/lib/capacity";
 import { demoShift } from "@/lib/capacity-demo";
 import { useSimStress } from "@/lib/sim-bridge";
-import { useDemoBand, type DemoBandRow } from "@/lib/queries";
+import { useDemoBand, useDemoRest, setDemoRest, type DemoBandRow } from "@/lib/queries";
 import { sendNurseNotifications } from "@/lib/notifications.functions";
 import { useLatestPredictions, useNurses } from "@/lib/queries";
 import { isStale, useStore, WARDS } from "@/lib/store";
@@ -77,6 +77,8 @@ export function CapacityPage() {
 
   const sim = useSimStress();
   const band = useDemoBand(demo);
+  const rests = useDemoRest(demo);
+  const [restSaving, setRestSaving] = useState(false);
   const team: NurseState[] = useMemo(() => {
     const base: NurseState[] = demo
       // Nurses running in Live simulation take their stress from the AI result.
@@ -93,8 +95,11 @@ export function CapacityPage() {
           // Live: no workload is recorded yet, so capacity is a stress-only estimate.
           return { id: n.id, name: n.full_name, ward: n.ward ?? "Unassigned", onDuty: true, stress: fresh ? p.stress_level : "unknown", trend: "unknown" };
         });
-    return base.map((n) => ({ ...n, ...overrides[n.id] }));
-  }, [demo, nursesQ.data, predsQ.data, overrides, sim]);
+    return base.map((n) => {
+      const r = demo ? rests.data?.find((r) => r.code === n.id.replace("nurse-", "N-")) : undefined;
+      return { ...n, ...overrides[n.id], ...(r?.rest_until ? { protectedUntil: r.rest_until, readyOverride: false } : {}) };
+    });
+  }, [demo, nursesQ.data, predsQ.data, overrides, sim, rests.data]);
 
   const wards = useMemo(() => {
     const present = new Set(team.map((n) => n.ward));
@@ -105,11 +110,30 @@ export function CapacityPage() {
   const reqType = REQUEST_TYPES.find((t) => t.value === type)!;
   const result = recommendForRequest(team, { ward: activeWard, priority, heavy: reqType.heavy }, now);
 
-  const protect = (id: string) => {
+  const protect = async (id: string) => {
+    if (demo && /^nurse-00[1-5]$/.test(id)) {
+      setRestSaving(true);
+      try {
+        await setDemoRest(id.replace("nurse-", "N-"), true);
+        await rests.refetch();
+        toast.success("Simulated recovery started", { description: "Band inputs gradually settle over five minutes. The AI decides the stress result. Shared across demo visitors." });
+      } catch (e) { toast.error(e instanceof Error ? e.message : "Could not start rest"); }
+      finally { setRestSaving(false); }
+      return;
+    }
     setOverrides((o) => ({ ...o, [id]: { ...o[id], protectedUntil: startRecoveryBuffer(), readyOverride: false } }));
     toast.success("30 minutes of rest started", { description: "She won't be asked for urgent or heavy work unless she says she is ready." });
   };
-  const ready = (id: string) => setOverrides((o) => ({ ...o, [id]: { ...o[id], readyOverride: true } }));
+  const ready = async (id: string) => {
+    if (demo && /^nurse-00[1-5]$/.test(id)) {
+      setRestSaving(true);
+      try { await setDemoRest(id.replace("nurse-", "N-"), false); await rests.refetch(); }
+      catch (e) { toast.error(e instanceof Error ? e.message : "Could not end rest"); }
+      finally { setRestSaving(false); }
+      return;
+    }
+    setOverrides((o) => ({ ...o, [id]: { ...o[id], readyOverride: true } }));
+  };
 
   const assign = async (n: NurseState) => {
     const subject = `${priority === "urgent" ? "Urgent: " : ""}${reqType.label} on ${activeWard}`;
@@ -232,9 +256,9 @@ export function CapacityPage() {
                     </div>
                     {demo && (
                       prot ? (
-                        <Button size="sm" variant="outline" className="h-7 shrink-0 text-[11px]" onClick={() => ready(n.id)}>Nurse is ready</Button>
+                        <Button size="sm" variant="outline" className="h-7 shrink-0 text-[11px]" disabled={restSaving} onClick={() => void ready(n.id)}>Nurse is ready</Button>
                       ) : c.colour === "red" || c.colour === "amber" ? (
-                        <Button size="sm" variant="outline" className="h-7 shrink-0 text-[11px]" onClick={() => protect(n.id)}><ShieldPlus className="mr-1 h-3.5 w-3.5" /> Give 30 min rest</Button>
+                        <Button size="sm" variant="outline" className="h-7 shrink-0 text-[11px]" disabled={restSaving} onClick={() => void protect(n.id)}><ShieldPlus className="mr-1 h-3.5 w-3.5" /> Give 30 min rest</Button>
                       ) : null
                     )}
                   </li>
@@ -392,3 +416,4 @@ function BandStatus({ rows, now }: { rows: DemoBandRow[]; now: number }) {
     </div>
   );
 }
+

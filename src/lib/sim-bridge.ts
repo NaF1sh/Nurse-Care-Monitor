@@ -69,9 +69,9 @@ export function publishSimStress(name: string, ward: string, level: StressLevel,
 }
 
 function alertFor(name: string, ward: string, from: SimStress["level"] | undefined, to: SimStress["level"]): Omit<LiveAlert, "id" | "at"> | null {
-  if (to === "high") return { level: "urgent", title: `${name}: high stress detected`, detail: "From her band (AI). Avoid giving her new heavy work.", ward, href: "/" };
-  if (to === "moderate" && from !== "high") return { level: "warning", title: `${name}: stress rising`, detail: "Early warning from the AI model (ALERT). Ward now is updated.", ward, href: "/" };
-  if (from && to === "normal") return { level: "good", title: `${name}: stress back to normal`, detail: "From her band (AI). She can take work again.", ward, href: "/" };
+  if (to === "high") return { level: "urgent", title: `${name}: high stress detected`, detail: "Live bands: the AI model returned high stress. Review workload and offer support.", ward, href: "/" };
+  if (to === "moderate" && from !== "high") return { level: "warning", title: `${name}: early stress warning`, detail: "Early warning from the AI model (ALERT). Ward now is updated.", ward, href: "/" };
+  if (from && to === "normal") return { level: "good", title: `${name}: stress back to normal`, detail: "Live bands: the AI model returned normal. Review workload before assigning more work.", ward, href: "/" };
   if (from === "high" && to === "moderate") return { level: "info", title: `${name}: stress easing`, detail: "Early warning from the AI model (ALERT). Ward now is updated.", ward, href: "/" };
   return null;
 }
@@ -91,26 +91,27 @@ export function clearSimStress() { localStorage.removeItem(KEY); listeners.forEa
 // ---- Always-on server simulation (Supabase scheduler) ----------------------
 export type ServerBandRow = {
   name: string; ward: string; stress_level: "normal" | "moderate" | "high" | null; result_at: string | null;
-  minutes_date: string | null; minutes_normal: number; minutes_moderate: number; minutes_high: number;
+  phase?: string; minutes_date: string | null; minutes_normal: number; minutes_moderate: number; minutes_high: number;
 };
 const serverSeen = new Map<string, string>();
 
-/** Merges server results into the shared map; alerts on level changes after the first load. */
+/** Merges fresh predictions; alerts once for an initial warning/high and subsequent level changes. */
 export function applyServerBand(rows: ServerBandRow[]) {
   if (typeof window === "undefined" || rows.length === 0) return;
   const all = { ...read() };
   let changed = false;
   for (const r of rows) {
-    if (!r.stress_level || !r.result_at) continue;
-    const at = Date.parse(r.result_at);
+    if (!r.stress_level || !r.result_at || r.phase !== "prediction") continue;
+    const at = Date.parse(r.result_at); if (!Number.isFinite(at) || Date.now() - at > 5 * 60_000 || at > Date.now()) continue;
     const local = all[r.name];
-    if (local && local.at >= at) continue; // A newer result from this browser's own simulation.
+    // Band alerts follow the server even when a separate local simulation is newer.
     const seen = serverSeen.get(r.name);
-    if (seen !== undefined && seen !== r.stress_level) {
-      const a = alertFor(r.name.replace("Demo Nurse ", ""), r.ward, seen as SimStress["level"], r.stress_level);
+    if (seen !== r.stress_level) {
+      const a = alertFor(r.name.replace("Demo Nurse ", ""), r.ward, seen as SimStress["level"] | undefined, r.stress_level);
       if (a) pushAlert(a);
     }
     serverSeen.set(r.name, r.stress_level);
+    if (local && local.at > at) continue;
     all[r.name] = { level: r.stress_level, ward: r.ward, at, date: r.minutes_date ?? new Date(at).toISOString().slice(0, 10), minutes: { normal: r.minutes_normal, moderate: r.minutes_moderate, high: r.minutes_high } };
     changed = true;
   }

@@ -1,8 +1,8 @@
 // Live alerts: one shared list of ward events for the whole website, with sound.
-// Demo mode generates fictional events from the demo shift; live events will
+// Demo alerts follow model results from the scheduled bands; live events will
 // come from the server once stress results and replies are streamed.
 import { useSyncExternalStore } from "react";
-import { demoShift } from "@/lib/capacity-demo";
+
 
 export type AlertLevel = "urgent" | "warning" | "info" | "good";
 export type LiveAlert = { id: string; at: number; level: AlertLevel; title: string; detail: string; ward: string; href?: string };
@@ -57,31 +57,3 @@ export function playSound(level: AlertLevel) {
     else tone(784, 0, 0.4, 0.12);
   } catch { /* audio unavailable */ }
 }
-
-// ---- Demo generator -------------------------------------------------------
-type Make = (n: { name: string; ward: string }) => Omit<LiveAlert, "id" | "at">;
-const DEMO_EVENTS: { weight: number; make: Make }[] = [
-  { weight: 3, make: (n) => ({ level: "warning", title: `${n.name} is getting stressed`, detail: "Stress rising for 10 min. Consider lighter work.", ward: n.ward, href: "/" }) },
-  { weight: 2, make: (n) => ({ level: "urgent", title: `${n.name} is overloaded`, detail: "High stress and heavy workload. Give her a break.", ward: n.ward, href: "/" }) },
-  { weight: 1, make: (n) => ({ level: "urgent", title: `SOS from ${n.name}`, detail: "She pressed the distress button. Go to her now.", ward: n.ward, href: "/" }) },
-  { weight: 2, make: (n) => ({ level: "info", title: `${n.name} accepted a request`, detail: "On her way to the patient.", ward: n.ward, href: "/request" }) },
-  { weight: 2, make: (n) => ({ level: "good", title: `${n.name} finished her rest`, detail: "Back to Available.", ward: n.ward, href: "/" }) },
-  { weight: 2, make: (n) => ({ level: "warning", title: `${n.name} missed a break`, detail: "6 hours without a break.", ward: n.ward, href: "/" }) },
-  { weight: 1, make: (n) => ({ level: "warning", title: `${n.ward} ward is getting strained`, detail: "Most nurses are busy or overloaded.", ward: n.ward, href: "/" }) },
-];
-
-let demoTimer: ReturnType<typeof setTimeout> | null = null;
-export function startDemoAlerts() {
-  if (demoTimer || typeof window === "undefined") return;
-  const nurses = demoShift();
-  const total = DEMO_EVENTS.reduce((s, e) => s + e.weight, 0);
-  const tick = () => {
-    let r = Math.random() * total;
-    const ev = DEMO_EVENTS.find((e) => (r -= e.weight) < 0) ?? DEMO_EVENTS[0]!;
-    const n = nurses[Math.floor(Math.random() * nurses.length)]!;
-    pushAlert(ev.make({ name: n.name.replace("Demo Nurse ", ""), ward: n.ward }));
-    demoTimer = setTimeout(tick, 25_000 + Math.random() * 20_000);
-  };
-  demoTimer = setTimeout(tick, 6_000);
-}
-export function stopDemoAlerts() { if (demoTimer) clearTimeout(demoTimer); demoTimer = null; }

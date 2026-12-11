@@ -363,6 +363,21 @@ export interface DemoBandRow {
   minutes_date: string | null; minutes_normal: number; minutes_moderate: number; minutes_high: number;
   updated_at: string;
 }
+
+export interface DemoRest { code: string; rest_started_at: string | null; rest_until: string | null }
+export function useDemoRest(enabled: boolean) {
+  return useQuery({ queryKey: ["demo-band-rest"], enabled, refetchInterval: 15_000,
+    queryFn: async (): Promise<DemoRest[]> => {
+      const { data, error } = await supabase.from("demo_band_state" as never).select("code, rest_started_at, rest_until");
+      if (error) throw new Error("Demo recovery setup is not available yet.");
+      return data as unknown as DemoRest[];
+    },
+  });
+}
+export async function setDemoRest(code: string, rest: boolean) {
+  const { error } = await supabase.rpc("set_demo_band_rest" as never, { _code: code, _rest: rest } as never);
+  if (error) throw new Error("Could not save simulated rest. Apply the demo recovery database migration and try again.");
+}
 export function useDemoBand(enabled: boolean) {
   return useQuery({
     queryKey: ["demo-band-state"],
