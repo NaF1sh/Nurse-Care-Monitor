@@ -82,3 +82,32 @@ describe('simulated recovery', () => {
     expect(recoveryRamp('N-001', run, rest.until + 1)).toBeCloseTo(0.8, 4);
   });
 });
+
+describe("raise stress (demo)", () => {
+  it("ramps a calm nurse to full elevation in a minute and fades after it ends", async () => {
+    const { recoveryRamp } = await import("@/lib/demo-band");
+    const start = T0 + 40 * 60_000; // minute 10 of a cycle: Salma's story is calm
+    const run = { runStartedAt: T0, sentThrough: start, calibratedAt: T0, boost: { startedAt: start, until: start + 15 * 60_000 } };
+    expect(recoveryRamp("N-005", run, start - 1000)).toBe(0);
+    expect(recoveryRamp("N-005", run, start + 30_000)).toBeCloseTo(0.5);
+    expect(recoveryRamp("N-005", run, start + 5 * 60_000)).toBe(1);
+    expect(recoveryRamp("N-005", run, run.boost.until + 30_000)).toBeCloseTo(0.5);
+    expect(recoveryRamp("N-005", run, run.boost.until + 60_000)).toBe(0);
+  });
+  it("rest settles a raised nurse back to her baseline over five minutes", async () => {
+    const { recoveryRamp } = await import("@/lib/demo-band");
+    const start = T0 + 40 * 60_000;
+    const restAt = start + 5 * 60_000;
+    const run = { runStartedAt: T0, sentThrough: start, calibratedAt: T0, boost: { startedAt: start, until: restAt }, rest: { startedAt: restAt, until: restAt + 30 * 60_000 } };
+    expect(recoveryRamp("N-005", run, restAt)).toBe(1);
+    expect(recoveryRamp("N-005", run, restAt + 150_000)).toBeCloseTo(0.5);
+    expect(recoveryRamp("N-005", run, restAt + 5 * 60_000)).toBe(0);
+  });
+  it("a new boost after rest takes effect at once", async () => {
+    const { recoveryRamp } = await import("@/lib/demo-band");
+    const restAt = T0 + 40 * 60_000;
+    const boostAt = restAt + 10 * 60_000;
+    const run = { runStartedAt: T0, sentThrough: restAt, calibratedAt: T0, rest: { startedAt: restAt, until: boostAt }, boost: { startedAt: boostAt, until: boostAt + 15 * 60_000 } };
+    expect(recoveryRamp("N-005", run, boostAt + 60_000)).toBe(1);
+  });
+});

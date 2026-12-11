@@ -35,19 +35,38 @@ export interface RunState {
   sentThrough: number;
   calibratedAt: number | null;
   rest?: { startedAt: number; until: number };
+  /** Demo "Raise stress": inputs ramp to full elevation for this window, then fade over a minute. */
+  boost?: { startedAt: number; until: number };
 }
 
-/** Demo-only five-minute recovery and return ramps. Never changes model outputs. */
+const validWindow = (w?: { startedAt: number; until: number }) =>
+  !!w && Number.isFinite(w.startedAt) && Number.isFinite(w.until) && w.until >= w.startedAt;
+
+/** 0..1 elevation from a demo "Raise stress" command: one-minute ramp in, one-minute fade out. */
+export function boostRamp(boost: RunState["boost"], at: number): number {
+  if (!validWindow(boost) || at < boost!.startedAt) return 0;
+  const up = Math.min(1, (at - boost!.startedAt) / 60_000);
+  if (at < boost!.until) return up;
+  const peak = Math.min(1, (boost!.until - boost!.startedAt) / 60_000);
+  return Math.max(0, peak * (1 - (at - boost!.until) / 60_000));
+}
+
+/**
+ * Demo-only input elevation: the story, raised by any "Raise stress" command, then settled by
+ * rest over five minutes and blended back over five minutes after rest. Never changes model outputs.
+ */
 export function recoveryRamp(code: string, run: RunState, at: number): number {
   if (run.calibratedAt == null) return 0;
-  const story = (t: number) => storyRamp(code, t - run.calibratedAt!);
+  const base = (t: number) => Math.max(storyRamp(code, t - run.calibratedAt!), boostRamp(run.boost, t));
   const rest = run.rest;
-  if (!rest || !Number.isFinite(rest.startedAt) || !Number.isFinite(rest.until) || rest.until < rest.startedAt || at < rest.startedAt) return story(at);
+  if (!validWindow(rest) || at < rest!.startedAt) return base(at);
+  // A boost started after the rest ended overrides the slow return from rest.
+  if (validWindow(run.boost) && run.boost!.startedAt >= rest!.until && at >= run.boost!.startedAt) return base(at);
   const duration = 5 * 60_000;
-  const resting = (t: number) => story(rest.startedAt) * Math.max(0, 1 - (t - rest.startedAt) / duration);
-  if (at <= rest.until) return resting(at);
-  const progress = Math.min(1, (at - rest.until) / duration);
-  return resting(rest.until) * (1 - progress) + story(at) * progress;
+  const resting = (t: number) => base(rest!.startedAt) * Math.max(0, 1 - (t - rest!.startedAt) / duration);
+  if (at <= rest!.until) return resting(at);
+  const progress = Math.min(1, (at - rest!.until) / duration);
+  return resting(rest!.until) * (1 - progress) + base(at) * progress;
 }
 
 /** Next batch of 4 Hz samples after the acknowledged watermark, up to `now`. */

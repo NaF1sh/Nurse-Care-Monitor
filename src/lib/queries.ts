@@ -364,15 +364,21 @@ export interface DemoBandRow {
   updated_at: string;
 }
 
-export interface DemoRest { code: string; rest_started_at: string | null; rest_until: string | null }
+export interface DemoRest { code: string; rest_started_at: string | null; rest_until: string | null; boost_started_at?: string | null; boost_until?: string | null }
 export function useDemoRest(enabled: boolean) {
   return useQuery({ queryKey: ["demo-band-rest"], enabled, refetchInterval: 15_000,
     queryFn: async (): Promise<DemoRest[]> => {
-      const { data, error } = await supabase.from("demo_band_state" as never).select("code, rest_started_at, rest_until");
+      // Boost columns come from migration 0007; fall back to rest-only if it is not applied yet.
+      const full = await supabase.from("demo_band_state" as never).select("code, rest_started_at, rest_until, boost_started_at, boost_until");
+      const { data, error } = full.error ? await supabase.from("demo_band_state" as never).select("code, rest_started_at, rest_until") : full;
       if (error) throw new Error("Demo recovery setup is not available yet.");
       return data as unknown as DemoRest[];
     },
   });
+}
+export async function setDemoStress(code: string, on: boolean) {
+  const { error } = await supabase.rpc("set_demo_band_stress" as never, { _code: code, _on: on } as never);
+  if (error) throw new Error("Could not raise simulated stress. Apply the demo stress database migration (0007) and try again.");
 }
 export async function setDemoRest(code: string, rest: boolean) {
   const { error } = await supabase.rpc("set_demo_band_rest" as never, { _code: code, _rest: rest } as never);
