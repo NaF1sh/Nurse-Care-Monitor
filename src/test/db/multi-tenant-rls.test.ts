@@ -846,6 +846,42 @@ describe("approved support interventions", () => {
     await expect(as(USER.aIcuSup, (q) => q(approve(N(4), `'${P(9)}'`)))).rejects.toThrow(/stale/);
   });
 
+  it("preserves manual inserts but rejects forged intervention links", async () => {
+    await as(USER.aIcuSup, async (q) => {
+      await q(`INSERT INTO manual_actions(nurse_id, action_type, created_by, note) VALUES ('${N(4)}', 'checked', '${U(2)}', 'Manual check-in')`);
+      const [{ id }] = await q(approve());
+      await fails(q, `INSERT INTO manual_actions(nurse_id, action_type, created_by, intervention_request_id, notification_id) VALUES ('${N(4)}', 'checked', '${U(2)}', '${U(99)}', '${id}')`, /permission denied/);
+    });
+  });
+
+  it("rechecks consent on replay rather than returning a revoked result", async () => {
+    await as(USER.aIcuSup, async (q, switchTo) => {
+      await q(approve());
+      await switchTo(USER.aNurse1);
+      await q(`SELECT revoke_consent('${N(4)}', 'wellbeing_summary_sharing')`);
+      await switchTo(USER.aIcuSup);
+      await fails(q, approve(), /Not allowed/);
+    });
+  });
+
+  it("rolls back the inbox message when action insertion fails", async () => {
+    await as(USER.aIcuSup, async (q) => {
+      const before = await q("SELECT count(*)::int c FROM nurse_notifications");
+      await fails(q, approve(), /test action failure/);
+      expect(await q("SELECT count(*)::int c FROM nurse_notifications")).toEqual(before);
+    }, `CREATE FUNCTION public.test_reject_action() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'test action failure'; END $$;
+        CREATE TRIGGER test_reject_action BEFORE INSERT ON public.manual_actions FOR EACH ROW EXECUTE FUNCTION public.test_reject_action();`);
+  });
+
+  it("keeps the action-notification link inside the same nurse and hospital", async () => {
+    await as(USER.aIcuSup, async (q) => {
+      const [{ id }] = await q(approve());
+      await q("RESET ROLE");
+      await q("SET LOCAL ROLE service_role");
+      await fails(q, `INSERT INTO manual_actions(nurse_id, action_type, created_by, intervention_request_id, notification_id) VALUES ('${N(9)}', 'checked', '${U(2)}', '${U(99)}', '${id}')`, /foreign key/);
+    });
+  });
+
   it("rejects invalid predictions without creating either record", async () => {
     await as(USER.aIcuSup, async (q) => {
       await fails(q, approve(N(4), `'${P(999)}'`), /stale, superseded or unavailable/);

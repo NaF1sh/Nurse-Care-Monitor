@@ -39,6 +39,46 @@ Without these, the app still works: the inbox refreshes every 60 seconds and whe
 
 ## Run
 
+### Staging SQL verification and support migration 0008
+
+The existing test configuration points to project reference
+`eouhtfpaijseeloqhfyg` at `https://eouhtfpaijseeloqhfyg.supabase.co`.
+Before SQL writes, confirm in the Supabase dashboard that this reference belongs
+to `nursecare-test`, and use only that project's database connection. The default
+`.env` also references this project; a filename alone is not an environment guard.
+
+Store the database connection privately in the git-ignored `.env.test.local`:
+
+```dotenv
+LOVABLE_DB_MIGRATION_URL="<PostgreSQL connection URI from nursecare-test, including its database password>"
+```
+
+Copy the URI from that project's Connect dialog, using a direct connection or a
+session pooler connection reachable from this machine. Replace the password
+placeholder with the database password, URL-encoding special characters. Retain
+the dashboard's host, port, database and username. This is a database credential,
+not the publishable key, service-role key or a demo user's password. Do not paste
+it into chat or put it in mobile configuration or a `VITE_` variable.
+
+The migration runner reads `LOVABLE_DB_MIGRATION_URL` from its process environment;
+it does not explicitly load `.env.test.local`. Any SQL verification/application
+script must load that file deliberately, validate the target reference, inspect
+the current schema and take a backup before applying changes transactionally.
+The Drizzle journal currently registers only 0000–0002: do not run a blanket
+migration or reset expecting it to apply 0008. If an earlier 0008 was already
+applied, prepare a forward migration instead of replaying the original SQL.
+
+Run the read-only configuration/API preflight with:
+
+```powershell
+node scripts/verify-test-environment.mjs
+```
+
+It prints no keys or passwords and performs only GET requests. A successful
+public API check confirms reachability, not the project's dashboard name or
+the installed SQL function/grants. A service-role key is optional for additional
+read-only account/schema checks and does not replace the SQL connection.
+
 ```powershell
 cd mobile; S:\flutter\bin\flutter run --dart-define-from-file=config/test.json
 ```

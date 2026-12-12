@@ -440,3 +440,21 @@ export function useApproveIntervention() {
     onSuccess: () => qc.invalidateQueries({ queryKey: scope.key }),
   });
 }
+
+
+/** Reconcile an opaque approval marker using the current user's RLS-enforced session. */
+export function useFindIntervention() {
+  const scope = useDataScope();
+  const { user } = useStore();
+  return useMutation({
+    mutationFn: async (a: { requestId: string; nurseId: string }) => {
+      if (!user || scope.isDemo || !scope.hospitalId) throw new Error("An active hospital workspace is required.");
+      const { data, error } = await scoped(supabase.from("manual_actions").select("notification_id"), scope.hospitalId)
+        .filter("intervention_request_id", "eq", a.requestId).eq("nurse_id", a.nurseId)
+        .eq("created_by", user.id).maybeSingle();
+      if (error) throw new Error("Could not check the recorded approval. Keep the original request ID and try again.");
+      const row = data as unknown as { notification_id: string | null } | null;
+      return row?.notification_id ?? null;
+    },
+  });
+}

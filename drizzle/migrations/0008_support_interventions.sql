@@ -10,6 +10,14 @@ ALTER TABLE public.manual_actions ADD CONSTRAINT action_notification_subject_ten
   FOREIGN KEY (notification_id, nurse_id, hospital_id)
   REFERENCES public.nurse_notifications(id, nurse_id, hospital_id);
 
+-- Existing manual inserts keep every original column. Only the approved RPC may
+-- set the new linkage/idempotency fields; table-level INSERT would bypass this.
+REVOKE INSERT ON public.manual_actions FROM authenticated;
+GRANT INSERT (id, nurse_id, prediction_id, action_type, note, created_by, created_at, hospital_id)
+  ON public.manual_actions TO authenticated;
+ALTER TABLE public.manual_actions ADD CONSTRAINT intervention_link_complete
+  CHECK ((intervention_request_id IS NULL) = (notification_id IS NULL));
+
 CREATE FUNCTION public.approve_support_intervention(
   _request_id UUID, _nurse_id UUID, _prediction_id UUID, _action_type TEXT, _note TEXT)
 RETURNS UUID LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
@@ -20,12 +28,12 @@ BEGIN
      _note IS NULL OR length(btrim(_note)) NOT BETWEEN 1 AND 800 THEN
     RAISE EXCEPTION 'A request id, valid action and 1-800 character nurse-facing note are required';
   END IF;
+  -- Serialize retries before authorization so a waiter uses current permissions.
+  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(uid::text || _request_id::text, 0));
   IF NOT public.authorize_nurse_action(_nurse_id, 'nurse.record_action') OR
      NOT public.authorize_nurse_action(_nurse_id, 'nurse.notify') THEN
     RAISE EXCEPTION 'Not allowed to approve support for this nurse' USING ERRCODE = '42501';
   END IF;
-  -- Serialize retries from the same supervisor; no repeated action or inbox message.
-  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(uid::text || _request_id::text, 0));
   SELECT * INTO previous FROM public.manual_actions
     WHERE created_by = uid AND intervention_request_id = _request_id;
   IF FOUND THEN
