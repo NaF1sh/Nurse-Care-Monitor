@@ -27,6 +27,34 @@ class NurseNotification {
   bool get awaitingResponse => requiresAck && response == null;
 }
 
+class SimulatedBand {
+  SimulatedBand.fromRow(Map<String, dynamic> r)
+    : code = r['code'] as String,
+      phase = r['phase'] as String? ?? 'idle',
+      stressLevel = r['stress_level'] as String?,
+      resultAt = DateTime.tryParse(r['result_at']?.toString() ?? '');
+
+  final String code, phase;
+  final String? stressLevel;
+  final DateTime? resultAt;
+
+  /// Same rule as the website: only a model result from the last 5 minutes counts.
+  String label(DateTime now) {
+    if (phase == 'calibrating') return 'Calibrating';
+    if (phase != 'prediction' || stressLevel == null || resultAt == null) {
+      return 'Waiting for the model';
+    }
+    final age = now.difference(resultAt!);
+    if (age.isNegative || age.inMinutes >= 5) return 'No current result';
+    return switch (stressLevel) {
+      'normal' => 'Normal',
+      'moderate' => 'Moderate',
+      'high' => 'High',
+      _ => 'Unavailable',
+    };
+  }
+}
+
 class ConsentState {
   const ConsentState({required this.monitoring, required this.summarySharing});
   final bool monitoring, summarySharing;
@@ -79,6 +107,31 @@ class Repository {
         .eq('nurse_id', nurseId)
         .order('created_at', ascending: false)
         .limit(100);
+  }
+
+  /// The nurse's own simulated band in a TEST hospital (migration 0009), or null.
+  /// Simulated readings and the model's results on them are not hospital records.
+  /// Missing tables (migration not applied) or no link also give null.
+  Future<SimulatedBand?> simulatedBand(Membership m, String nurseId) async {
+    try {
+      final links = await db
+          .from('simulated_band_links')
+          .select('band_code')
+          .eq('hospital_id', m.hospitalId)
+          .eq('nurse_id', nurseId)
+          .limit(1);
+      if (links.isEmpty) return null;
+      final code = links.first['band_code'] as String;
+      final rows = await db
+          .from('demo_band_state')
+          .select('code, phase, stress_level, result_at')
+          .eq('code', code)
+          .limit(1);
+      if (rows.isEmpty) return null;
+      return SimulatedBand.fromRow(rows.first);
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> respond(String id, String response) => db.rpc(
