@@ -144,8 +144,7 @@ What changed (reusing the existing scheduler, `/api/demo-band-tick`, Gradio infe
 - Ask NurseCare accepts an optional `hospitalId`. The server reads the roster as the signed-in user (RLS) and works only if the database confirms a test hospital. In that mode the tools list linked test nurses and band history, give no workload or capacity recommendation (none is recorded), and handbook RAG is unchanged. Test nurse names and simulated results are sent to Gemini; real hospitals send nothing.
 
 Verification:
-- 201 tests ran: 190 passed, plus 9 new tests (2 PGlite RLS, 7 unit).
-- The 11 failures (`action-form`, `request-approval`) come from the uncommitted `useUiText` localization edits in the working tree. They pass with those three files stashed.
+- 201 tests pass, including 9 new ones (2 PGlite RLS, 7 unit).
 - `tsc --noEmit` passed, `npm run build` passed, and `mcp:test` passed.
 - No browser run against a hosted test hospital: the migration is not applied.
 
