@@ -25,6 +25,7 @@ class _OverviewScreenState extends State<OverviewScreen>
     with WidgetsBindingObserver {
   List<Map<String, dynamic>>? _history;
   List<NurseNotification>? _messages;
+  SimulatedBand? _band;
   String? _error;
   Timer? _timer;
   bool _loading = false;
@@ -61,8 +62,13 @@ class _OverviewScreenState extends State<OverviewScreen>
         widget.membership,
         widget.nurseId,
       );
+      final band = await widget.repo.simulatedBand(
+        widget.membership,
+        widget.nurseId,
+      );
       if (!mounted) return;
       setState(() {
+        _band = band;
         _history = history;
         _messages = messages;
         _error = null;
@@ -137,6 +143,33 @@ class _OverviewScreenState extends State<OverviewScreen>
               ),
             ),
           ),
+          if (_band != null) ...[
+            const SizedBox(height: 12),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Simulated band ${_band!.code} (test hospital)'),
+                    const SizedBox(height: 8),
+                    Text(
+                      _band!.label(DateTime.now()),
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    if (_band!.resultAt != null)
+                      Text(
+                        'Model result ${_band!.resultAt!.toLocal().toString().substring(0, 16)}',
+                      ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Simulated readings, not measurements. The level is the AI model\'s output on them, not a diagnosis, and it is not stored in your hospital records.',
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           Card(
             child: ListTile(
