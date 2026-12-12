@@ -1,3 +1,4 @@
+import { useUiText } from "@/lib/i18n";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { AlertTriangle, CheckCircle2, Clock, Loader2, RotateCcw, Send, Smartphone, XCircle } from "lucide-react";
@@ -47,6 +48,7 @@ function ScopedRequestPage() {
 }
 
 function RequestPage() {
+  const ui = useUiText();
   const { isDemoMode, user, org, addNotification } = useStore();
   const demo = Boolean(isDemoMode || user?.isDemo);
   const live = !demo && org.status === "ready";
@@ -197,53 +199,53 @@ function RequestPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <header>
-        <h1 className="text-lg font-semibold text-[var(--lg-ink)]">Request a nurse</h1>
-        <p className="mt-1 text-sm text-[var(--lg-body)]">Review a suggested recipient, confirm eligibility and approve each support request. Acceptance does not transfer a clinical assignment.</p>
-        {!demo && <p className="mt-2 text-sm text-[var(--lg-muted)]">Live workload, shift coverage and qualifications are not connected. Verify these with the ward before approval; a physiological indicator alone does not establish capacity.</p>}
-        {demo && <p className="mt-1 text-[11px] text-[var(--lg-faint)]">Demo: sample nurses, no real phones.</p>}
+        <h1 className="text-lg font-semibold text-[var(--lg-ink)]">{ui("Request a nurse")}</h1>
+        <p className="mt-1 text-sm text-[var(--lg-body)]">{ui("Review a suggested recipient, confirm eligibility and approve each support request. Acceptance does not transfer a clinical assignment.")}</p>
+        {!demo && <p className="mt-2 text-sm text-[var(--lg-muted)]">{ui("Live workload, shift coverage and qualifications are not connected. Verify these with the ward before approval; a physiological indicator alone does not establish capacity.")}</p>}
+        {demo && <p className="mt-1 text-[11px] text-[var(--lg-faint)]">{ui("Demo: sample nurses, no real phones.")}</p>}
       </header>
 
       {!demo && recoveryError && <p role="alert" className="text-sm text-destructive">{recoveryError}</p>}
       {!demo && pending && <section className="space-y-3 rounded-xl border p-4 text-sm">
-        <p>A previous support request is stored or uncertain. No automatic resend will occur. {pending.notificationId ? `Notification reference: ${pending.notificationId}.` : "The previous request may have been saved even if no receipt arrived."}</p>
-        <a href="/notifications" className="underline">Review notification history</a>
-        <label className="flex items-start gap-2"><input type="checkbox" checked={manuallyReconciled} onChange={(e) => setManuallyReconciled(e.target.checked)} />I checked the stored history and confirmed the previous request's outcome with the nurse or ward before asking anyone else.</label>
-        <Button variant="outline" disabled={!manuallyReconciled || sending} onClick={() => void reconcileRequest()}>Clear reconciled request</Button>
+        <p>{ui("A previous support request is stored or uncertain. No automatic resend will occur. ")}{pending.notificationId ? `Notification reference: ${pending.notificationId}.` : "The previous request may have been saved even if no receipt arrived."}</p>
+        <a href="/notifications" className="underline">{ui("Review notification history")}</a>
+        <label className="flex items-start gap-2"><input type="checkbox" checked={manuallyReconciled} onChange={(e) => setManuallyReconciled(e.target.checked)} />{ui("I checked the stored history and confirmed the previous request's outcome with the nurse or ward before asking anyone else.")}</label>
+        <Button variant="outline" disabled={!manuallyReconciled || sending} onClick={() => void reconcileRequest()}>{ui("Clear reconciled request")}</Button>
       </section>}
       {!req ? (
         <section className="space-y-4 rounded-xl border border-[var(--lg-line)] bg-[var(--lg-surface)] p-5 shadow-xs">
           <div>
-            <span className="text-xs font-semibold text-[var(--lg-ink)]">1. Where?</span>
+            <span className="text-xs font-semibold text-[var(--lg-ink)]">{ui("1. Where?")}</span>
             <div className="mt-2 flex flex-wrap gap-2">
               {wards.map((w) => (
                 <button key={w} type="button" aria-pressed={w === activeWard} onClick={() => setWard(w)} className={cn("rounded-full border px-3 py-1.5 text-sm", w === activeWard ? "border-[var(--lg-teal)] bg-[var(--lg-teal)] text-[var(--lg-on)]" : "border-[var(--lg-line)] text-[var(--lg-ink)] hover:border-[var(--lg-faint)]")}>{w}</button>
               ))}
             </div>
-            <input value={bed} onChange={(e) => setBed(e.target.value)} maxLength={30} placeholder="Bed or room (optional), e.g. Bed 12" className="mt-2 h-10 w-full rounded-md border border-[var(--lg-line)] px-3 text-sm" />
+            <input value={bed} onChange={(e) => setBed(e.target.value)} maxLength={30} placeholder={ui("Bed or room (optional), e.g. Bed 12")} className="mt-2 h-10 w-full rounded-md border border-[var(--lg-line)] px-3 text-sm" />
           </div>
           <div>
-            <span className="text-xs font-semibold text-[var(--lg-ink)]">2. What is needed?</span>
+            <span className="text-xs font-semibold text-[var(--lg-ink)]">{ui("2. What is needed?")}</span>
             <div className="mt-2 grid grid-cols-2 gap-2">
               {NEEDS.map((n) => (
-                <button key={n.value} type="button" aria-pressed={need === n.value} onClick={() => setNeed(n.value)} className={cn("rounded-lg border p-3 text-left text-sm", need === n.value ? "border-[var(--lg-teal)] bg-[var(--lg-tealbg)] font-semibold text-[var(--lg-teal)]" : "border-[var(--lg-line)] text-[var(--lg-ink)] hover:border-[var(--lg-faint)]")}>{n.label}</button>
+                <button key={n.value} type="button" aria-pressed={need === n.value} onClick={() => setNeed(n.value)} className={cn("rounded-lg border p-3 text-left text-sm", need === n.value ? "border-[var(--lg-teal)] bg-[var(--lg-tealbg)] font-semibold text-[var(--lg-teal)]" : "border-[var(--lg-line)] text-[var(--lg-ink)] hover:border-[var(--lg-faint)]")}>{ui(n.label)}</button>
               ))}
             </div>
           </div>
           <div className="flex items-center gap-3">
-            <span className="text-xs font-semibold text-[var(--lg-ink)]">3. How urgent?</span>
+            <span className="text-xs font-semibold text-[var(--lg-ink)]">{ui("3. How urgent?")}</span>
             {[true, false].map((u) => (
-              <button key={String(u)} type="button" aria-pressed={urgent === u} onClick={() => setUrgent(u)} className={cn("rounded-full border px-3 py-1.5 text-sm", urgent === u ? (u ? "border-[var(--lg-bad)] bg-[var(--lg-bad)] text-[var(--lg-on)]" : "border-[var(--lg-teal)] bg-[var(--lg-teal)] text-[var(--lg-on)]") : "border-[var(--lg-line)] text-[var(--lg-ink)]")}>{u ? "Urgent" : "Routine"}</button>
+              <button key={String(u)} type="button" aria-pressed={urgent === u} onClick={() => setUrgent(u)} className={cn("rounded-full border px-3 py-1.5 text-sm", urgent === u ? (u ? "border-[var(--lg-bad)] bg-[var(--lg-bad)] text-[var(--lg-on)]" : "border-[var(--lg-teal)] bg-[var(--lg-teal)] text-[var(--lg-on)]") : "border-[var(--lg-line)] text-[var(--lg-ink)]")}>{u ? ui("Urgent") : ui("Routine")}</button>
             ))}
           </div>
-          <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} placeholder="Short note (optional)" className="h-10 w-full rounded-md border border-[var(--lg-line)] px-3 text-sm" />
-          <Button disabled={(!demo && (!live || !recoveryReady || !!pending || !!recoveryError)) || nursesQ.isLoading || nursesQ.isError || predsQ.isError} onClick={start} className="h-11 w-full bg-[var(--lg-teal)] text-sm font-semibold text-[var(--lg-on)] hover:bg-[var(--lg-ink2)]"><Send className="mr-2 h-4 w-4" /> Review suggested recipient</Button>
+          <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} placeholder={ui("Short note (optional)")} className="h-10 w-full rounded-md border border-[var(--lg-line)] px-3 text-sm" />
+          <Button disabled={(!demo && (!live || !recoveryReady || !!pending || !!recoveryError)) || nursesQ.isLoading || nursesQ.isError || predsQ.isError} onClick={start} className="h-11 w-full bg-[var(--lg-teal)] text-sm font-semibold text-[var(--lg-on)] hover:bg-[var(--lg-ink2)]"><Send className="mr-2 h-4 w-4" />{ui(" Review suggested recipient")}</Button>
         </section>
       ) : (
         <section className="space-y-4 rounded-xl border border-[var(--lg-line)] bg-[var(--lg-surface)] p-5 shadow-xs">
           <div className="text-sm text-[var(--lg-ink)]"><strong>{req.urgent ? "Urgent: " : ""}{needLabel(req.need)}</strong> · {req.ward}{req.bed ? `, ${req.bed}` : ""}</div>
 
           {step?.kind === "done" && (
-            <div className="flex items-center gap-2 rounded-lg bg-[var(--lg-okbg)] p-3 text-sm font-semibold text-[var(--lg-okt)]"><CheckCircle2 className="h-5 w-5" /> {nameOf(step.nurseId)} accepted the request. Confirm coverage with the ward before changing assignments.</div>
+            <div className="flex items-center gap-2 rounded-lg bg-[var(--lg-okbg)] p-3 text-sm font-semibold text-[var(--lg-okt)]"><CheckCircle2 className="h-5 w-5" /> {nameOf(step.nurseId)}{ui(" accepted the request. Confirm coverage with the ward before changing assignments.")}</div>
           )}
           {step?.kind === "escalate" && (
             <div className="flex items-start gap-2 rounded-lg bg-[var(--lg-badbg)] p-3 text-sm text-[var(--lg-badt)]"><AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" /> {step.reason}</div>
@@ -269,23 +271,23 @@ function RequestPage() {
                 </div>
                 {demo && a.state === "waiting" && (
                   <div className="flex shrink-0 gap-1">
-                    <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => simulate(a.nurseId, "accepted")}>She accepts</Button>
-                    <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => simulate(a.nurseId, "declined")}>Declines</Button>
-                    <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => simulate(a.nurseId, "timeout")}>No answer</Button>
+                    <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => simulate(a.nurseId, "accepted")}>{ui("She accepts")}</Button>
+                    <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => simulate(a.nurseId, "declined")}>{ui("Declines")}</Button>
+                    <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => simulate(a.nurseId, "timeout")}>{ui("No answer")}</Button>
                   </div>
                 )}
               </li>
             ))}
             {step?.kind === "send" && <li className="space-y-2 p-3 text-sm">
-              <p>Suggested recipient: <strong>{nameOf(step.nurseId)}</strong>. Verify current capacity, qualifications and coverage before sending.</p>
+              <p>{ui("Suggested recipient: ")}<strong>{nameOf(step.nurseId)}</strong>{ui(". Verify current capacity, qualifications and coverage before sending.")}</p>
               <Button disabled={sending || (!demo && (!live || !!pending || !!recoveryError))} onClick={() => void sendTo(step.nurseId, req)}>{sending ? "Saving request..." : "Approve and notify nurse"}</Button>
             </li>}
           </ol>
 
           {req.attempts.some((a) => a.state === "waiting") && (
-            <p className="flex items-start gap-1.5 text-[11px] text-[var(--lg-faint)]"><Smartphone className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Her phone shows "Assistance requested". She opens the app to see where, what and who asked, then taps Accept or Decline. After 2 minutes without a reply, live routing pauses for supervisor follow-up. Push submission does not confirm device delivery.</p>
+            <p className="flex items-start gap-1.5 text-[11px] text-[var(--lg-faint)]"><Smartphone className="mt-0.5 h-3.5 w-3.5 shrink-0" />{ui(" Her phone shows \"Assistance requested\". She opens the app to see where, what and who asked, then taps Accept or Decline. After 2 minutes without a reply, live routing pauses for supervisor follow-up. Push submission does not confirm device delivery.")}</p>
           )}
-          <Button disabled={sending || (!demo && req.attempts.some((a) => ["waiting", "no_answer", "uncertain"].includes(a.state)))} variant="outline" onClick={() => setReq(null)} className="h-9 w-full text-sm"><RotateCcw className="mr-2 h-4 w-4" /> New request</Button>
+          <Button disabled={sending || (!demo && req.attempts.some((a) => ["waiting", "no_answer", "uncertain"].includes(a.state)))} variant="outline" onClick={() => setReq(null)} className="h-9 w-full text-sm"><RotateCcw className="mr-2 h-4 w-4" />{ui(" New request")}</Button>
         </section>
       )}
     </div>

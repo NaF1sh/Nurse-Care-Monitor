@@ -1,3 +1,4 @@
+import { useUiText } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -48,6 +49,7 @@ function ScopedActionForm({
   predictionId: string | null;
   scopeKey: string | null;
 }) {
+  const ui = useUiText();
   const t = useT();
   const add = useAddAction();
   const approve = useApproveIntervention();
@@ -250,31 +252,18 @@ function ScopedActionForm({
           checked={notify}
           disabled={busy || approve.isPending}
           onChange={(e) => setNotify(e.target.checked)}
-        />
-        Record this action and send the note to the nurse inbox for acknowledgement.
-      </label>
+        />{ui(" Record this action and send the note to the nurse inbox for acknowledgement. ")}</label>
       {notify && (
-        <p className="text-xs text-muted-foreground">
-          Review the nurse-facing note before approval. This records a support proposal, not a
-          completed break or assignment. Inbox delivery only; Firebase push is not submitted by this
-          action.
-        </p>
+        <p className="text-xs text-muted-foreground">{ui(" Review the nurse-facing note before approval. This records a support proposal, not a completed break or assignment. Inbox delivery only; Firebase push is not submitted by this action. ")}</p>
       )}
       {recoveryError && (
         <p role="alert" className="text-sm text-destructive">
-          {recoveryError} Manual action logging remains available.
-        </p>
+          {recoveryError}{ui(" Manual action logging remains available. ")}</p>
       )}
       {recovered && (
         <div className="space-y-2 text-sm">
-          <p>
-            A previous approval is stored or needs reconciliation. No note was stored in this
-            browser. Check its saved status, or re-enter the original note to retry the same request
-            ID.
-          </p>
-          <Button type="button" variant="outline" disabled={busy} onClick={() => void reconcile()}>
-            Check saved approval
-          </Button>
+          <p>{ui(" A previous approval is stored or needs reconciliation. No note was stored in this browser. Check its saved status, or re-enter the original note to retry the same request ID. ")}</p>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => void reconcile()}>{ui(" Check saved approval ")}</Button>
         </div>
       )}
       {recovered && !recovered.notificationId && recovered.predictionId !== predictionId && (
@@ -283,21 +272,13 @@ function ScopedActionForm({
           variant="outline"
           disabled={busy}
           onClick={() => void reviewCurrentPrediction()}
-        >
-          Review current prediction for retry
-        </Button>
+        >{ui(" Review current prediction for retry ")}</Button>
       )}
       {pendingApproval && !approve.isPending && (
-        <p role="status" className="text-sm">
-          Outcome not confirmed. Retry preserves the original request ID to prevent duplicates.
-          Check Activity History before starting another intervention.
-        </p>
+        <p role="status" className="text-sm">{ui(" Outcome not confirmed. Retry preserves the original request ID to prevent duplicates. Check Activity History before starting another intervention. ")}</p>
       )}
       {savedMessage && (
-        <p role="status" className="text-sm">
-          Recorded in Activity History and Notifications. Awaiting the nurse's response; no recovery
-          outcome is implied.
-        </p>
+        <p role="status" className="text-sm">{ui(" Recorded in Activity History and Notifications. Awaiting the nurse's response; no recovery outcome is implied. ")}</p>
       )}
       <Button
         type="submit"

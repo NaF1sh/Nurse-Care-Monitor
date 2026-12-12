@@ -1,9 +1,11 @@
+import { useUiText } from "@/lib/i18n";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { Watch } from "lucide-react";
 import { CartesianGrid, Legend, Line, LineChart, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AppShell } from "@/components/app-shell";
-import { setDemoRest, setDemoStress, useDemoBand, useDemoBandHistory, useDemoRest, type DemoBandPoint } from "@/lib/queries";
+import { setDemoRest, setDemoStress, useDemoBand, useDemoBandHistory, useDemoRest, useSimulatedBands, type DemoBandPoint } from "@/lib/queries";
+import { relabelForHospital, SIMULATED_LABEL, SIMULATED_NOTE } from "@/lib/simulated-bands";
 import { toast } from "sonner";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -25,11 +27,16 @@ const clock = (t: number) => new Date(t).toLocaleTimeString([], { hour: "2-digit
 const axis = { fontSize: 10, fill: "#7D8C8E" };
 
 function BandsPage() {
+  const ui = useUiText();
   const { isDemoMode } = useStore();
   const [minutes, setMinutes] = useState<(typeof RANGES)[number]>(90);
-  const state = useDemoBand(isDemoMode);
-  const rests = useDemoRest(isDemoMode);
-  const hist = useDemoBandHistory(isDemoMode, minutes);
+  // Demo workspace: the five fictional band nurses. Test hospital: only bands linked to its own test nurses.
+  const sim = useSimulatedBands();
+  const testHospital = !isDemoMode && sim.enabled;
+  const on = isDemoMode || testHospital;
+  const state = useDemoBand(on);
+  const rests = useDemoRest(on);
+  const hist = useDemoBandHistory(on, minutes);
   const [busy, setBusy] = useState<string | null>(null);
   const control = async (code: string, action: "stress" | "rest" | "ready" | "calm", label: string) => {
     setBusy(code);
@@ -37,14 +44,14 @@ function BandsPage() {
       if (action === "stress" || action === "calm") await setDemoStress(code, action === "stress");
       else await setDemoRest(code, action === "rest");
       await rests.refetch();
-      toast.success(label, { description: "The band's inputs change over about a minute; the AI model decides the stress level at its next result. Shared with everyone viewing the demo." });
+      toast.success(label, { description: "The band's simulated inputs change over about a minute; the AI model decides the stress level at its next result. The simulated band is shared with everyone viewing it." });
     } catch (e) { toast.error(e instanceof Error ? e.message : "Could not change the simulation"); }
     finally { setBusy(null); }
   };
   const [now, setNow] = useState(0);
   useEffect(() => { setNow(Date.now()); const t = setInterval(() => setNow(Date.now()), 5000); return () => clearInterval(t); }, []);
 
-  const rows = state.data ?? [];
+  const rows = useMemo(() => (testHospital ? relabelForHospital(state.data ?? [], sim.links) : (state.data ?? []).map((b) => ({ ...b, nurse_id: null as string | null }))), [testHospital, state.data, sim.links]);
   const byCode = useMemo(() => {
     const m = new Map<string, DemoBandPoint[]>();
     for (const p of hist.data ?? []) m.set(p.code, [...(m.get(p.code) ?? []), p]);
@@ -64,19 +71,19 @@ function BandsPage() {
     return [...m.values()].sort((a, b) => (a["t"] ?? 0) - (b["t"] ?? 0));
   }, [hist.data]);
 
-  if (!isDemoMode) {
-    return <p className="text-sm text-[var(--lg-muted)]">Live bands shows the always-on demo simulation. Open the demo workspace to see it.</p>;
+  if (!on) {
+    return <p className="text-sm text-[var(--lg-muted)]">{ui(sim.isLoading ? "Loading…" : "Simulated bands are available in a test hospital or in the optional demo workspace. This hospital receives no simulated data.")}</p>;
   }
 
   return (
     <div className="space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--lg-line)] pb-4">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-[var(--lg-ink)]"><Watch className="h-6 w-6 text-[var(--lg-teal)]" /> Live bands</h1>
-          <p className="mt-0.5 text-sm text-[var(--lg-muted)]">Five demo nurses wear a simulated band. Every minute their readings go to the AI model; these graphs show what it sends and what the model decides.</p>
-          <p className="mt-1 text-xs text-[var(--lg-faint)]">Fictional nurses and simulated readings. Refreshes every 20 seconds.</p>
+          <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-[var(--lg-ink)]"><Watch className="h-6 w-6 text-[var(--lg-teal)]" />{ui(" Live bands")}</h1>
+          <p className="mt-0.5 text-sm text-[var(--lg-muted)]">{ui(testHospital ? "Test nurses linked to a simulated band. Every minute the simulated readings go to the AI model; these graphs show what it sends and what the model decides." : "Five demo nurses wear a simulated band. Every minute their readings go to the AI model; these graphs show what it sends and what the model decides.")}</p>
+          <p className="mt-1 text-xs text-[var(--lg-faint)]">{ui(testHospital ? `${SIMULATED_NOTE} Refreshes every 20 seconds.` : "Fictional nurses and simulated readings. Refreshes every 20 seconds.")}</p>
         </div>
-        <div className="flex gap-1" role="group" aria-label="Time range">
+        <div className="flex gap-1" role="group" aria-label={ui("Time range")}>
           {RANGES.map((r) => (
             <button key={r} type="button" onClick={() => setMinutes(r)} aria-pressed={minutes === r} className={cn("rounded-md border px-2.5 py-1 text-xs", minutes === r ? "border-[var(--lg-teal)] bg-[var(--lg-teal)] text-[var(--lg-on)]" : "border-[var(--lg-line)] text-[var(--lg-body)] hover:bg-[var(--lg-tealbg)]")}>
               {r < 60 ? `${r} min` : `${r / 60} h`}
@@ -85,18 +92,20 @@ function BandsPage() {
         </div>
       </header>
 
+      {testHospital && rows.length === 0 && (
+        <div className="rounded-lg border border-[var(--lg-line)] bg-[var(--lg-surface)] p-3 text-sm text-[var(--lg-muted)]">{ui("No test nurse is linked to a simulated band yet. Open a nurse's profile and choose a band under Simulated band.")}</div>
+      )}
+
       {hist.data === null && (
-        <div className="rounded-lg border border-[var(--lg-warn)] bg-[var(--lg-warnbg)] p-3 text-sm text-[var(--lg-warnt)]">
-          Graph history is not switched on yet. Run <code>drizzle/migrations/0004_demo_band_history.sql</code> in the Supabase SQL editor; graphs fill in from the next minute.
-        </div>
+        <div className="rounded-lg border border-[var(--lg-warn)] bg-[var(--lg-warnbg)] p-3 text-sm text-[var(--lg-warnt)]">{ui(" Graph history is not switched on yet. Run ")}<code>{ui("drizzle/migrations/0004_demo_band_history.sql")}</code>{ui(" in the Supabase SQL editor; graphs fill in from the next minute. ")}</div>
       )}
 
       <section className="rounded-lg border border-[var(--lg-line)] bg-[var(--lg-surface)] p-4">
-        <h2 className="text-sm font-semibold text-[var(--lg-ink)]">AI high-stress probability, all band nurses</h2>
-        <p className="text-xs text-[var(--lg-muted)]">The model's own output each minute. Shaded: above 70% usually means high stress.</p>
+        <h2 className="text-sm font-semibold text-[var(--lg-ink)]">{ui("AI high-stress probability, all band nurses")}</h2>
+        <p className="text-xs text-[var(--lg-muted)]">{ui("The model's own output each minute. Shaded: above 70% usually means high stress.")}</p>
         <div className="mt-3 h-64">
           {combined.length < 2 ? (
-            <p className="flex h-full items-center justify-center text-sm text-[var(--lg-faint)]">Waiting for results… the first points appear within a few minutes.</p>
+            <p className="flex h-full items-center justify-center text-sm text-[var(--lg-faint)]">{ui("Waiting for results… the first points appear within a few minutes.")}</p>
           ) : (
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={combined} margin={{ top: 4, right: 8, left: -16, bottom: 0 }}>
@@ -135,12 +144,14 @@ function BandsPage() {
                   <span className="h-3 w-3 rounded-full" style={{ background: NURSE_COLOR[r.code] }} />
                   <span className="font-semibold text-[var(--lg-ink)]">{r.name.replace("Demo Nurse ", "")}</span>
                   <span className="text-xs text-[var(--lg-muted)]">{r.ward}</span>
+                  {r.nurse_id && <span className="rounded border border-dashed border-[var(--lg-line2)] px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-[var(--lg-muted)]">{ui(SIMULATED_LABEL)} {r.code}</span>}
+                  {r.nurse_id && <Link to="/nurses/$id" params={{ id: r.nurse_id }} className="text-xs text-[var(--lg-teal)] underline">{ui("Profile & support")}</Link>}
                 </div>
                 <div className="flex items-center gap-2 text-xs">
-                  {r.phase === "calibrating" ? <span className="rounded bg-[var(--lg-infobg)] px-1.5 py-0.5 text-[var(--lg-infot)]">Calibrating</span>
-                    : r.phase === "error" ? <span className="rounded bg-[var(--lg-warnbg)] px-1.5 py-0.5 text-[var(--lg-warnt)]">Waiting for model</span>
-                    : lv && <span className={cn("rounded px-1.5 py-0.5 font-semibold", lv.chip)}>{lv.label} stress</span>}
-                  {unmapped && <span title="The model returned a label this website does not map to a level yet" className="rounded border border-[var(--lg-line)] px-1.5 py-0.5 text-[var(--lg-muted)]">Model says: {unmapped}</span>}
+                  {r.phase === "calibrating" ? <span className="rounded bg-[var(--lg-infobg)] px-1.5 py-0.5 text-[var(--lg-infot)]">{ui("Calibrating")}</span>
+                    : r.phase === "error" ? <span className="rounded bg-[var(--lg-warnbg)] px-1.5 py-0.5 text-[var(--lg-warnt)]">{ui("Waiting for model")}</span>
+                    : lv && <span className={cn("rounded px-1.5 py-0.5 font-semibold", lv.chip)}>{ui(lv.label)}{ui(" stress")}</span>}
+                  {unmapped && <span title={ui("The model returned a label this website does not map to a level yet")} className="rounded border border-[var(--lg-line)] px-1.5 py-0.5 text-[var(--lg-muted)]">{ui("Model says: ")}{unmapped}</span>}
                   {age != null && <span className="text-[var(--lg-faint)]">{age < 90 ? `${age} s ago` : `${Math.round(age / 60)} min ago`}</span>}
                 </div>
               </div>
@@ -151,41 +162,41 @@ function BandsPage() {
                 return (
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     {r.code === "N-003" ? (
-                      <span className="text-[11px] text-[var(--lg-faint)]">Fatema's band is the calm control: her inputs are never raised.</span>
+                      <span className="text-[11px] text-[var(--lg-faint)]">{ui(testHospital ? "This band is the calm control: its inputs are never raised." : "Fatema's band is the calm control: her inputs are never raised.")}</span>
                     ) : boostLeft > 0 ? (
                       <>
-                        <span className="text-xs text-[var(--lg-bad)]">Stress raised · {Math.ceil(boostLeft / 60000)} min left</span>
-                        <button type="button" disabled={off} onClick={() => void control(r.code, "rest", `${r.name.replace("Demo Nurse ", "")} sent to rest`)} className={cn(btn, "border-[var(--lg-teal)] bg-[var(--lg-teal)] text-[var(--lg-on)]")}>Send to rest (30 min)</button>
-                        <button type="button" disabled={off} onClick={() => void control(r.code, "calm", "Raised stress stopped")} className={cn(btn, "border-[var(--lg-line2)] text-[var(--lg-body)]")}>Stop</button>
+                        <span className="text-xs text-[var(--lg-bad)]">{ui("Stress raised · ")}{Math.ceil(boostLeft / 60000)}{ui(" min left")}</span>
+                        <button type="button" disabled={off} onClick={() => void control(r.code, "rest", `${r.name.replace("Demo Nurse ", "")} sent to rest`)} className={cn(btn, "border-[var(--lg-teal)] bg-[var(--lg-teal)] text-[var(--lg-on)]")}>{ui("Send to rest (30 min)")}</button>
+                        <button type="button" disabled={off} onClick={() => void control(r.code, "calm", "Raised stress stopped")} className={cn(btn, "border-[var(--lg-line2)] text-[var(--lg-body)]")}>{ui("Stop")}</button>
                       </>
                     ) : restLeft > 0 ? (
-                      <button type="button" disabled={off} onClick={() => void control(r.code, "ready", "Rest ended")} className={cn(btn, "border-[var(--lg-line2)] text-[var(--lg-body)]")}>Nurse is ready</button>
+                      <button type="button" disabled={off} onClick={() => void control(r.code, "ready", "Rest ended")} className={cn(btn, "border-[var(--lg-line2)] text-[var(--lg-body)]")}>{ui("Nurse is ready")}</button>
                     ) : (
                       <>
-                        <button type="button" disabled={off} onClick={() => void control(r.code, "stress", `Raising ${r.name.replace("Demo Nurse ", "")}'s stress`)} className={cn(btn, "border-[var(--lg-bad)] text-[var(--lg-bad)] hover:bg-[var(--lg-badbg)]")}>Raise stress (demo)</button>
-                        <button type="button" disabled={off} onClick={() => void control(r.code, "rest", `${r.name.replace("Demo Nurse ", "")} sent to rest`)} className={cn(btn, "border-[var(--lg-line2)] text-[var(--lg-teal)]")}>Send to rest</button>
+                        <button type="button" disabled={off} onClick={() => void control(r.code, "stress", `Raising ${r.name.replace("Demo Nurse ", "")}'s stress`)} className={cn(btn, "border-[var(--lg-bad)] text-[var(--lg-bad)] hover:bg-[var(--lg-badbg)]")}>{ui(testHospital ? "Raise simulated stress" : "Raise stress (demo)")}</button>
+                        <button type="button" disabled={off} onClick={() => void control(r.code, "rest", `${r.name.replace("Demo Nurse ", "")} sent to rest`)} className={cn(btn, "border-[var(--lg-line2)] text-[var(--lg-teal)]")}>{ui("Send to rest")}</button>
                       </>
                     )}
-                    {r.phase !== "prediction" && r.code !== "N-003" && <span className="text-[11px] text-[var(--lg-faint)]">Available once calibration is done.</span>}
+                    {r.phase !== "prediction" && r.code !== "N-003" && <span className="text-[11px] text-[var(--lg-faint)]">{ui("Available once calibration is done.")}</span>}
                   </div>
                 );
               })()}
-              {restLeft > 0 && <p className="mt-3 text-xs text-[var(--lg-teal)]">Simulated recovery · {Math.ceil(restLeft / 60000)} min rest remaining. Inputs settle gradually; the AI decides the stress level.</p>}
+              {restLeft > 0 && <p className="mt-3 text-xs text-[var(--lg-teal)]">{ui("Simulated recovery · ")}{Math.ceil(restLeft / 60000)}{ui(" min rest remaining. Inputs settle gradually; the AI decides the stress level.")}</p>}
               {pts.length < 2 ? (
-                <p className="mt-6 mb-4 text-center text-xs text-[var(--lg-faint)]">No graph data yet.</p>
+                <p className="mt-6 mb-4 text-center text-xs text-[var(--lg-faint)]">{ui("No graph data yet.")}</p>
               ) : (
                 <div className="mt-2 grid grid-cols-1 gap-1">
-                  <MiniChart title="AI stress level (model result)" data={pts} dataKey="level" color={NURSE_COLOR[r.code]!} domain={[0.5, 3.5]} ticks={[1, 2, 3]} fmt={(v) => ["", "Normal", "Moderate", "High"][v] ?? ""} step />
-                  <MiniChart title="AI high-stress probability (%)" data={(byCode.get(r.code) ?? []).map((p) => ({ t: Date.parse(p.at), p: p.high_stress_probability == null ? null : Math.round(p.high_stress_probability * 100) }))} dataKey="p" color={NURSE_COLOR[r.code]!} domain={[0, 100]} />
-                  <MiniChart title="Heart rate sent (bpm, avg per minute)" data={pts} dataKey="hr" color="#CF6F6A" />
-                  <MiniChart title="Skin conductance / EDA sent (µS)" data={pts} dataKey="eda" color="#3F6E8A" />
+                  <MiniChart title={ui("AI stress level (model result)")} data={pts} dataKey="level" color={NURSE_COLOR[r.code]!} domain={[0.5, 3.5]} ticks={[1, 2, 3]} fmt={(v) => ["", "Normal", "Moderate", "High"][v] ?? ""} step />
+                  <MiniChart title={ui("AI high-stress probability (%)")} data={(byCode.get(r.code) ?? []).map((p) => ({ t: Date.parse(p.at), p: p.high_stress_probability == null ? null : Math.round(p.high_stress_probability * 100) }))} dataKey="p" color={NURSE_COLOR[r.code]!} domain={[0, 100]} />
+                  <MiniChart title={ui("Heart rate sent (bpm, avg per minute)")} data={pts} dataKey="hr" color="#CF6F6A" />
+                  <MiniChart title={ui("Skin conductance / EDA sent (µS)")} data={pts} dataKey="eda" color="#3F6E8A" />
                 </div>
               )}
             </article>
           );
         })}
       </section>
-      <p className="text-xs text-[var(--lg-faint)]">Status on <Link to="/" className="underline">Ward now</Link> and alerts in the <Link to="/feed" className="underline">Live feed</Link> come from the same results.</p>
+      <p className="text-xs text-[var(--lg-faint)]">{ui("Status on ")}<Link to="/" className="underline">{ui("Ward now")}</Link>{ui(" and alerts in the ")}<Link to="/feed" className="underline">{ui("Live feed")}</Link>{ui(" come from the same results.")}</p>
     </div>
   );
 }

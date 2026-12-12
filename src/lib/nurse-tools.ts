@@ -4,7 +4,9 @@
 import { computeCapacity, isProtected, recommendForRequest, wardStrain, type NurseState } from "./capacity";
 import { demoShift } from "./capacity-demo";
 
-export interface ToolConfig { supabaseUrl: string | undefined; supabaseKey: string | undefined }
+/** `roster` is set only for an authorized TEST hospital (migration 0009): its test nurses linked to simulated bands. */
+export interface RosterEntry { band_code: string; full_name: string; ward: string | null }
+export interface ToolConfig { supabaseUrl: string | undefined; supabaseKey: string | undefined; roster?: RosterEntry[] }
 
 type BandRow = { code: string; name: string; ward: string; phase: string; stress_level: "normal" | "moderate" | "high" | null; result_at: string | null };
 type HistoryRow = { code: string; at: string; phase: string; stress_level: string | null; high_stress_probability: number | null; model_state: string | null; avg_hr: number | null };
@@ -48,7 +50,27 @@ const wardsOf = (team: NurseState[]) => [...new Set(team.map((n) => n.ward))];
 const findWard = (team: NurseState[], w: string) => wardsOf(team).find((x) => x.toLowerCase() === w.trim().toLowerCase().replace(/ ward$/, ""));
 export const DEMO_NOTE = "Demo data: fictional nurses. Five of them (Ayesha, Rahim, Fatema, Karim, Salma) wear a simulated band whose readings are submitted to the experimental AI model. Workload is scripted. Missing or stale band results use the fictional shift scenario, not current measurements.";
 
+export const TEST_HOSPITAL_NOTE = "Test hospital: these are test nurse records linked to simulated bands. Readings are simulated (not measurements); stress levels are the AI model's actual outputs on those simulated readings, not a diagnosis. Workload, capacity and qualifications are not recorded here.";
+const fresh = (b: BandRow) => !!(b.stress_level && b.result_at && Number.isFinite(Date.parse(b.result_at)) && Date.now() - Date.parse(b.result_at) >= 0 && Date.now() - Date.parse(b.result_at) < 5 * 60_000);
+const LEVEL_TEXT = { normal: "Normal", moderate: "Moderate", high: "High (model ALERT)" } as const;
+
+/** Test hospital: one line per linked test nurse with the latest simulated-band model result. */
+async function rosterLines(cfg: ToolConfig & { roster: RosterEntry[] }, ward?: string): Promise<string> {
+  const band = new Map((await bandRows(cfg)).map((b) => [b.code, b]));
+  const wardOf = (r: RosterEntry) => r.ward || "Unassigned";
+  const wards = [...new Set(cfg.roster.map(wardOf))];
+  const w = ward ? wards.find((x) => x.toLowerCase() === ward.trim().toLowerCase().replace(/ ward$/, "")) : undefined;
+  if (ward && !w) return `Unknown ward "${ward}". Wards with simulated bands: ${wards.join(", ") || "none"}.`;
+  const rows = cfg.roster.filter((r) => !w || wardOf(r) === w).map((r) => {
+    const b = band.get(r.band_code);
+    const state = !b ? "band unavailable" : b.phase === "calibrating" ? "calibrating" : fresh(b) ? `${LEVEL_TEXT[b.stress_level!]} at ${new Date(b.result_at!).toISOString().slice(11, 16)} UTC` : "no fresh model result";
+    return `- ${r.full_name} (${wardOf(r)}, simulated band ${r.band_code}): ${state}`;
+  });
+  return [...(rows.length ? rows : ["No test nurse is linked to a simulated band yet."]), "", TEST_HOSPITAL_NOTE].join("\n");
+}
+
 export async function getWardStatus(cfg: ToolConfig): Promise<string> {
+  if (cfg.roster) return rosterLines({ ...cfg, roster: cfg.roster });
   const { team, live } = await currentTeam(cfg);
   const caps = team.filter((n) => n.onDuty).map((n) => computeCapacity(n).colour);
   return [
@@ -64,6 +86,7 @@ export async function getWardStatus(cfg: ToolConfig): Promise<string> {
 }
 
 export async function listNurses(cfg: ToolConfig, ward?: string): Promise<string> {
+  if (cfg.roster) return rosterLines({ ...cfg, roster: cfg.roster }, ward);
   const { team, band } = await currentTeam(cfg);
   const w = ward ? findWard(team, ward) : undefined;
   if (ward && !w) return `Unknown ward "${ward}". Wards: ${wardsOf(team).join(", ")}.`;
@@ -77,6 +100,7 @@ export async function listNurses(cfg: ToolConfig, ward?: string): Promise<string
 }
 
 export async function recommendNurse(cfg: ToolConfig, ward: string, need: Need, urgent: boolean): Promise<string> {
+  if (cfg.roster) return `No recommendation: this hospital records no workload, capacity or qualifications, so the supervisor must choose who to ask for ${NEEDS[need].label.toLowerCase()} on ${ward}. Use list_nurses for simulated band results.\n\n${TEST_HOSPITAL_NOTE}`;
   const { team } = await currentTeam(cfg);
   const w = findWard(team, ward);
   if (!w) return `Unknown ward "${ward}". Wards: ${wardsOf(team).join(", ")}.`;
@@ -89,9 +113,14 @@ export async function recommendNurse(cfg: ToolConfig, ward: string, need: Need, 
 }
 
 export async function getBandHistory(cfg: ToolConfig, nurse: string, minutes = 60): Promise<string> {
-  const band = await bandRows(cfg);
-  const b = band.find((x) => short(x.name).toLowerCase() === nurse.trim().toLowerCase());
-  if (!b) return `No band for "${nurse}". Band nurses: ${band.map((x) => short(x.name)).join(", ") || "Ayesha, Rahim, Fatema, Karim, Salma"}.`;
+  const all = await bandRows(cfg);
+  // Test hospital: only its linked test nurses, by full or first name, shown under their own names.
+  const band = cfg.roster
+    ? cfg.roster.flatMap((r) => { const x = all.find((b) => b.code === r.band_code); return x ? [{ ...x, name: r.full_name, ward: r.ward || x.ward }] : []; })
+    : all;
+  const q = nurse.trim().toLowerCase();
+  const b = band.find((x) => short(x.name).toLowerCase() === q || short(x.name).toLowerCase().split(/\s+/)[0] === q);
+  if (!b) return `No band for "${nurse}". Band nurses: ${band.map((x) => short(x.name)).join(", ") || (cfg.roster ? "none linked" : "Ayesha, Rahim, Fatema, Karim, Salma")}.`;
   const mins = Math.max(5, Math.min(360, Math.round(minutes)));
   const since = new Date(Date.now() - mins * 60_000).toISOString();
   const hist = (await rest<HistoryRow[]>(cfg, `demo_band_history?select=code,at,phase,stress_level,high_stress_probability,model_state,avg_hr&code=eq.${b.code}&at=gte.${since}&order=at.asc`)) ?? [];

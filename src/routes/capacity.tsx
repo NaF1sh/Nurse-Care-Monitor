@@ -1,3 +1,4 @@
+import { useUiText } from "@/lib/i18n";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { AlertTriangle, CheckCircle2, PlayCircle, ShieldCheck, ShieldPlus, Sparkles, UserPlus } from "lucide-react";
@@ -54,6 +55,7 @@ const REQUEST_TYPES = [
 ] as const;
 
 export function CapacityPage() {
+  const ui = useUiText();
   const { isDemoMode, user, org, addNotification } = useStore();
   const demo = Boolean(isDemoMode || user?.isDemo);
   const liveWorkspace = !demo && org.status === "ready";
@@ -167,24 +169,24 @@ export function CapacityPage() {
         <div>
           <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--lg-muted)]">
             <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--lg-ok)] opacity-60" /><span className="relative inline-flex h-2 w-2 rounded-full bg-[var(--lg-ok)]" /></span>
-            {demo ? "Demo shift" : "Live"} · Updated <span suppressHydrationWarning className="font-mono tabular-nums">{now ? new Date(now).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "--:--:--"}</span>
+            {demo ? "Demo shift" : "Live"}{ui(" · Updated ")}<span suppressHydrationWarning className="font-mono tabular-nums">{now ? new Date(now).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "--:--:--"}</span>
           </div>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[var(--lg-ink)]">Ward now</h1>
-          <p className="mt-0.5 text-sm text-[var(--lg-muted)]">Staff capacity by ward, from wearable stress signals and recorded workload. No health data is shown.</p>
-          {!demo && <p className="mt-1 text-xs text-[var(--lg-faint)]">Workload is not recorded yet, so status uses stress only.</p>}
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[var(--lg-ink)]">{ui("Ward now")}</h1>
+          <p className="mt-0.5 text-sm text-[var(--lg-muted)]">{ui("Staff capacity by ward, from wearable stress signals and recorded workload. No health data is shown.")}</p>
+          {!demo && <p className="mt-1 text-xs text-[var(--lg-faint)]">{ui("Workload is not recorded yet, so status uses stress only.")}</p>}
         </div>
-        <Button variant="outline" onClick={() => { setWard("ICU"); setTourStep(0); }} className="h-8 text-xs"><PlayCircle className="mr-1.5 h-4 w-4" /> Guided demo</Button>
+        <Button variant="outline" onClick={() => { setWard("ICU"); setTourStep(0); }} className="h-8 text-xs"><PlayCircle className="mr-1.5 h-4 w-4" />{ui(" Guided demo")}</Button>
       </div>
 
       {demo && <BandStatus rows={band.data ?? []} now={now} />}
       <HospitalSummary team={team} wards={wards} now={now} />
 
       {/* Ward strain gauges */}
-      <section id="tour-wards" aria-label="Ward strain" className={cn(tourRing(tourStep, "tour-wards"), "overflow-hidden rounded-lg border border-[var(--lg-line)] bg-[var(--lg-surface)]")}>
+      <section id="tour-wards" aria-label={ui("Ward strain")} className={cn(tourRing(tourStep, "tour-wards"), "overflow-hidden rounded-lg border border-[var(--lg-line)] bg-[var(--lg-surface)]")}>
         <div className="overflow-x-auto">
         <table className="w-full min-w-[560px] text-sm">
           <thead className="bg-[var(--lg-surface2)] text-left text-[11px] font-semibold uppercase tracking-wider text-[var(--lg-muted)]">
-            <tr><th className="px-4 py-2.5">Ward</th><th className="px-4 py-2.5">Status</th><th className="px-4 py-2.5 w-[30%]">Strain</th><th className="px-3 py-2.5 text-right">Available</th><th className="px-3 py-2.5 text-right">Limited</th><th className="px-4 py-2.5 text-right">At capacity</th></tr>
+            <tr><th className="px-4 py-2.5">{ui("Ward")}</th><th className="px-4 py-2.5">{ui("Status")}</th><th className="px-4 py-2.5 w-[30%]">{ui("Strain")}</th><th className="px-3 py-2.5 text-right">{ui("Available")}</th><th className="px-3 py-2.5 text-right">{ui("Limited")}</th><th className="px-4 py-2.5 text-right">{ui("At capacity")}</th></tr>
           </thead>
           <tbody className="divide-y divide-[var(--lg-line2)]">
             {wards.map((w) => {
@@ -195,7 +197,7 @@ export function CapacityPage() {
                   <td className={cn("px-4 py-3 font-semibold text-[var(--lg-ink)]", sel && "border-l-[3px] border-[var(--lg-teal)]")}>
                     <button type="button" aria-pressed={sel} onClick={() => setWard(w)} className="text-left">{w}</button>
                   </td>
-                  <td className="px-4 py-3"><span className={cn("inline-flex items-center gap-1.5 text-xs font-semibold", STRAIN[s.level].text)}><i className={cn("inline-block h-2 w-2 rounded-full", STRAIN[s.level].bar)} />{STRAIN[s.level].label}</span></td>
+                  <td className="px-4 py-3"><span className={cn("inline-flex items-center gap-1.5 text-xs font-semibold", STRAIN[s.level].text)}><i className={cn("inline-block h-2 w-2 rounded-full", STRAIN[s.level].bar)} />{ui(STRAIN[s.level].label)}</span></td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
                       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--lg-line2)]" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={s.strain} aria-label={`${w} strain`}>
@@ -229,9 +231,9 @@ export function CapacityPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Nurses on the ward */}
         <section id="tour-nurses" className={cn("rounded-lg border border-[var(--lg-line)] bg-[var(--lg-surface)] p-4 shadow-xs lg:col-span-7", tourRing(tourStep, "tour-nurses"))}>
-          <h2 className="text-sm font-semibold text-[var(--lg-ink)]">{activeWard}: nurses on shift</h2>
+          <h2 className="text-sm font-semibold text-[var(--lg-ink)]">{activeWard}{ui(": nurses on shift")}</h2>
           <ul className="mt-3 divide-y divide-[var(--lg-line2)]">
-            {wardTeam.length === 0 && <li className="py-3 text-xs italic text-[var(--lg-faint)]">No nurses on duty in this ward.</li>}
+            {wardTeam.length === 0 && <li className="py-3 text-xs italic text-[var(--lg-faint)]">{ui("No nurses on duty in this ward.")}</li>}
             {wardTeam
               .map((n) => ({ n, c: computeCapacity(n) }))
               .sort((a, b) => b.c.score - a.c.score)
@@ -244,11 +246,11 @@ export function CapacityPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <span className={cn("inline-block h-2.5 w-2.5 rounded-full", COLOUR[c.colour].dot)} aria-hidden />
                         <span className="text-sm font-medium text-[var(--lg-ink)]">{n.name}</span>
-                        {demo && sim[n.name] && <span title="Stress from the AI model in Live simulation" className="flex items-center gap-1 rounded border border-[var(--lg-teal)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--lg-teal)]"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--lg-teal)]" />Live band</span>}
+                        {demo && sim[n.name] && <span title={ui("Stress from the AI model in Live simulation")} className="flex items-center gap-1 rounded border border-[var(--lg-teal)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--lg-teal)]"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--lg-teal)]" />{ui("Live band")}</span>}
                         <span className={cn("rounded px-1.5 py-0.5 text-[11px] font-semibold", COLOUR[c.colour].chip)}>
-                          {COLOUR[c.colour].label}
+                          {ui(COLOUR[c.colour].label)}
                         </span>
-                        {prot && <span className="flex items-center gap-1 rounded bg-[var(--lg-infobg)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--lg-infot)]"><ShieldCheck className="h-3 w-3" /> Resting · <span className="font-mono tabular-nums">{formatLeft(left)}</span> left</span>}
+                        {prot && <span className="flex items-center gap-1 rounded bg-[var(--lg-infobg)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--lg-infot)]"><ShieldCheck className="h-3 w-3" />{ui(" Resting · ")}<span className="font-mono tabular-nums">{formatLeft(left)}</span>{ui(" left")}</span>}
                       </div>
                       <p className="mt-0.5 text-[11px] text-[var(--lg-muted)]">
                         {c.reasons.length ? c.reasons.slice(0, 2).map(plainReason).join(" · ") : "Normal stress, light workload"}
@@ -256,9 +258,9 @@ export function CapacityPage() {
                     </div>
                     {demo && (
                       prot ? (
-                        <Button size="sm" variant="outline" className="h-7 shrink-0 text-[11px]" disabled={restSaving} onClick={() => void ready(n.id)}>Nurse is ready</Button>
+                        <Button size="sm" variant="outline" className="h-7 shrink-0 text-[11px]" disabled={restSaving} onClick={() => void ready(n.id)}>{ui("Nurse is ready")}</Button>
                       ) : c.colour === "red" || c.colour === "amber" ? (
-                        <Button size="sm" variant="outline" className="h-7 shrink-0 text-[11px]" disabled={restSaving} onClick={() => void protect(n.id)}><ShieldPlus className="mr-1 h-3.5 w-3.5" /> Give 30 min rest</Button>
+                        <Button size="sm" variant="outline" className="h-7 shrink-0 text-[11px]" disabled={restSaving} onClick={() => void protect(n.id)}><ShieldPlus className="mr-1 h-3.5 w-3.5" />{ui(" Give 30 min rest")}</Button>
                       ) : null
                     )}
                   </li>
@@ -269,23 +271,21 @@ export function CapacityPage() {
 
         {/* Request help */}
         <section id="tour-help" className={cn("rounded-lg border border-[var(--lg-line)] bg-[var(--lg-surface)] p-4 shadow-xs lg:col-span-5", tourRing(tourStep, "tour-help"))}>
-          <h2 className="flex items-center gap-1.5 text-sm font-semibold text-[var(--lg-ink)]"><UserPlus className="h-4 w-4 text-[var(--lg-teal)]" /> Assignment recommendation</h2>
+          <h2 className="flex items-center gap-1.5 text-sm font-semibold text-[var(--lg-ink)]"><UserPlus className="h-4 w-4 text-[var(--lg-teal)]" />{ui(" Assignment recommendation")}</h2>
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <label className="text-[11px] font-medium text-[var(--lg-muted)]">What is needed
-              <select className="mt-1 h-8 w-full rounded-md border border-[var(--lg-line)] bg-[var(--lg-surface)] px-2 text-xs text-[var(--lg-ink)]" value={type} onChange={(e) => setType(e.target.value as typeof type)}>
-                {REQUEST_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+            <label className="text-[11px] font-medium text-[var(--lg-muted)]">{ui("What is needed ")}<select className="mt-1 h-8 w-full rounded-md border border-[var(--lg-line)] bg-[var(--lg-surface)] px-2 text-xs text-[var(--lg-ink)]" value={type} onChange={(e) => setType(e.target.value as typeof type)}>
+                {REQUEST_TYPES.map((t) => <option key={t.value} value={t.value}>{ui(t.label)}</option>)}
               </select>
             </label>
-            <label className="text-[11px] font-medium text-[var(--lg-muted)]">How urgent
-              <select className="mt-1 h-8 w-full rounded-md border border-[var(--lg-line)] bg-[var(--lg-surface)] px-2 text-xs text-[var(--lg-ink)]" value={priority} onChange={(e) => setPriority(e.target.value as Priority)}>
-                <option value="urgent">Urgent</option>
-                <option value="routine">Routine</option>
+            <label className="text-[11px] font-medium text-[var(--lg-muted)]">{ui("How urgent ")}<select className="mt-1 h-8 w-full rounded-md border border-[var(--lg-line)] bg-[var(--lg-surface)] px-2 text-xs text-[var(--lg-ink)]" value={priority} onChange={(e) => setPriority(e.target.value as Priority)}>
+                <option value="urgent">{ui("Urgent")}</option>
+                <option value="routine">{ui("Routine")}</option>
               </select>
             </label>
           </div>
 
           {wardTeam.length === 0 ? (
-            <p className="mt-4 text-xs italic text-[var(--lg-faint)]">No nurses on shift in this ward yet.</p>
+            <p className="mt-4 text-xs italic text-[var(--lg-faint)]">{ui("No nurses on shift in this ward yet.")}</p>
           ) : result.escalation ? (
             <div className="mt-4 flex items-start gap-2 rounded-md border border-[var(--lg-bad)]/40 bg-[var(--lg-badbg)]/60 p-3 text-xs text-[var(--lg-badt)]">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> {result.escalation}
@@ -293,9 +293,7 @@ export function CapacityPage() {
           ) : (
             <>
             {wardStrain(team, activeWard).level === "critical" && (
-              <p className="mt-4 rounded-md bg-[var(--lg-badbg)]/60 p-2 text-[11px] text-[var(--lg-badt)]">
-                Nobody on {activeWard} is free. This is the best option, but also ask the nursing supervisor for a float nurse.
-              </p>
+              <p className="mt-4 rounded-md bg-[var(--lg-badbg)]/60 p-2 text-[11px] text-[var(--lg-badt)]">{ui(" Nobody on ")}{activeWard}{ui(" is free. This is the best option, but also ask the nursing supervisor for a float nurse. ")}</p>
             )}
             <ol className="mt-4 space-y-2">
               {result.recommendations.slice(0, 3).map((r, i) => (
@@ -305,7 +303,7 @@ export function CapacityPage() {
                       <div className="flex items-center gap-1.5 text-sm font-medium text-[var(--lg-ink)]">
                         {i === 0 && <Sparkles className="h-3.5 w-3.5 text-[var(--lg-teal)]" />}
                         {r.nurse.name}
-                        {i === 0 && <span className="rounded bg-[var(--lg-teal)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--lg-on)]">Best choice</span>}
+                        {i === 0 && <span className="rounded bg-[var(--lg-teal)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--lg-on)]">{ui("Best choice")}</span>}
                       </div>
                       <p className="mt-0.5 text-[11px] text-[var(--lg-muted)]">{plainWhy(r)}</p>
                     </div>
@@ -321,7 +319,7 @@ export function CapacityPage() {
 
           {result.excluded.length > 0 && (
             <div className="mt-4">
-              <p className="text-[11px] font-medium text-[var(--lg-muted)]">Not asked</p>
+              <p className="text-[11px] font-medium text-[var(--lg-muted)]">{ui("Not asked")}</p>
               <ul className="mt-1 space-y-0.5">
                 {result.excluded.map((e) => (
                   <li key={e.nurse.id} className="text-[11px] text-[var(--lg-faint)]">{e.nurse.name}: {plainExclusion(e.reason)}</li>
@@ -330,8 +328,7 @@ export function CapacityPage() {
             </div>
           )}
           <p className="mt-4 flex items-start gap-1.5 text-[11px] text-[var(--lg-faint)]">
-            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" /> We pick the nurse with the most room who has done the least heavy work today. Overloaded or resting nurses are not asked. You decide.
-          </p>
+            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />{ui(" We pick the nurse with the most room who has done the least heavy work today. Overloaded or resting nurses are not asked. You decide. ")}</p>
         </section>
       </div>
     </div>
@@ -371,6 +368,7 @@ function formatLeft(ms: number) {
 
 /** Hospital-wide headline numbers for the current shift. */
 function HospitalSummary({ team, wards, now }: { team: NurseState[]; wards: string[]; now: number }) {
+  const ui = useUiText();
   const onShift = team.filter((n) => n.onDuty);
   const caps = onShift.map((n) => computeCapacity(n).colour);
   const resting = onShift.filter((n) => isProtected(n, now)).length;
@@ -384,10 +382,10 @@ function HospitalSummary({ team, wards, now }: { team: NurseState[]; wards: stri
     { label: "Wards needing action", value: needAction, tone: needAction ? "text-[var(--lg-badt)]" : "text-[var(--lg-ink)]" },
   ];
   return (
-    <section aria-label="Hospital summary" className="grid grid-cols-2 divide-[var(--lg-line)] overflow-hidden rounded-lg border border-[var(--lg-line)] bg-[var(--lg-surface)] sm:grid-cols-3 lg:grid-cols-6 lg:divide-x">
+    <section aria-label={ui("Hospital summary")} className="grid grid-cols-2 divide-[var(--lg-line)] overflow-hidden rounded-lg border border-[var(--lg-line)] bg-[var(--lg-surface)] sm:grid-cols-3 lg:grid-cols-6 lg:divide-x">
       {items.map((it) => (
         <div key={it.label} className="px-4 py-3">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--lg-muted)]">{it.label}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--lg-muted)]">{ui(it.label)}</p>
           <p className={cn("mt-1 font-mono text-2xl font-semibold tabular-nums", it.tone)}>{it.value}</p>
         </div>
       ))}
@@ -397,6 +395,7 @@ function HospitalSummary({ team, wards, now }: { team: NurseState[]; wards: stri
 
 /** Health of the always-on band simulation, so a stopped scheduler is obvious. */
 function BandStatus({ rows, now }: { rows: DemoBandRow[]; now: number }) {
+  const ui = useUiText();
   if (rows.length === 0) return null;
   const latest = Math.max(...rows.map((r) => Date.parse(r.updated_at)));
   const lastResult = Math.max(0, ...rows.map((r) => (r.result_at ? Date.parse(r.result_at) : 0)));
@@ -408,11 +407,11 @@ function BandStatus({ rows, now }: { rows: DemoBandRow[]; now: number }) {
   return (
     <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border px-3 py-2 text-xs", tone)}>
       <span className={cn("h-2 w-2 rounded-full", stale ? "bg-[var(--lg-warn)]" : "animate-pulse bg-[var(--lg-ok)]")} />
-      <strong className="font-semibold">Band simulation:</strong>
-      {stale ? <span>paused · last update {now ? age(latest) : ""}</span> : calibrating ? <span>calibrating the AI model (first few minutes of a run)</span> : <span>running</span>}
-      {lastResult > 0 && <span className="text-[var(--lg-muted)]">· last AI result {now ? age(lastResult) : ""}</span>}
-      {errors > 0 && !stale && <span>· {errors} nurse{errors > 1 ? "s" : ""} waiting for the model</span>}
-      <span className="text-[var(--lg-faint)]">· 5 band-wearing nurses: Ayesha, Rahim, Fatema, Karim, Salma</span>
+      <strong className="font-semibold">{ui("Band simulation:")}</strong>
+      {stale ? <span>{ui("paused · last update ")}{now ? age(latest) : ""}</span> : calibrating ? <span>{ui("calibrating the AI model (first few minutes of a run)")}</span> : <span>{ui("running")}</span>}
+      {lastResult > 0 && <span className="text-[var(--lg-muted)]">{ui("· last AI result ")}{now ? age(lastResult) : ""}</span>}
+      {errors > 0 && !stale && <span>· {errors}{ui(" nurse")}{errors > 1 ? "s" : ""}{ui(" waiting for the model")}</span>}
+      <span className="text-[var(--lg-faint)]">{ui("· 5 band-wearing nurses: Ayesha, Rahim, Fatema, Karim, Salma")}</span>
     </div>
   );
 }

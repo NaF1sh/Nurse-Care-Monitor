@@ -4,6 +4,7 @@ import { Send, Sparkles } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { askNurseCare, type ChatTurn } from "@/lib/assistant.functions";
 import { useStore } from "@/lib/store";
+import { useDataScope, useSimulatedBands } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/ask")({
@@ -31,6 +32,10 @@ type Msg = ChatTurn & { tools?: string[]; error?: boolean };
 
 function AskPage() {
   const { isDemoMode } = useStore();
+  // Demo workspace, or an authorized test hospital (the server re-checks membership and test status).
+  const scope = useDataScope();
+  const sim = useSimulatedBands();
+  const testHospital = !isDemoMode && sim.enabled && !!scope.hospitalId;
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -48,7 +53,7 @@ function AskPage() {
       const history = next.filter((m) => !m.error).map(({ role, text }) => ({ role, text }));
       // Never leave the user stuck on "Thinking…": give up after 60 seconds.
       const r = await Promise.race([
-        askNurseCare({ data: { messages: history } }),
+        askNurseCare({ data: { messages: history, hospitalId: testHospital ? scope.hospitalId : null } }),
         new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 60_000)),
       ]);
       setMessages([...next, r.ok ? { role: "assistant", text: r.text, tools: r.tools } : { role: "assistant", text: r.text, error: true }]);
@@ -66,9 +71,12 @@ function AskPage() {
         <p className="mt-1 text-sm text-[var(--lg-muted)]">Ask about wards and nurses in plain words: English, Bangla or Banglish. Answers use fictional shift data and available model results on simulated readings (Google Gemini). Workload is scripted; this is not a live hospital copilot.</p>
       </header>
 
-      {!isDemoMode ? (
+      {testHospital && (
+        <p className="mb-3 max-w-3xl rounded-lg border border-dashed border-[var(--lg-line2)] p-3 text-xs text-[var(--lg-muted)]">Test hospital: answers use this hospital's test nurses linked to simulated bands (simulated readings, actual model outputs) and the handbook. Workload and capacity are not recorded here. Read-only: the assistant cannot send messages or record actions.</p>
+      )}
+      {!isDemoMode && !testHospital ? (
         <div className="rounded-xl border border-[var(--lg-line)] bg-[var(--lg-surface)] p-5 text-sm text-[var(--lg-body)]">
-          Ask NurseCare is available in the demo workspace only, so no real hospital data is sent to an outside AI service.
+          Ask NurseCare is available in the demo workspace or a test hospital, so no real hospital data is sent to an outside AI service.
         </div>
       ) : (
         <div className="flex max-w-3xl flex-col rounded-xl border border-[var(--lg-line)] bg-[var(--lg-surface)]">
@@ -106,7 +114,7 @@ function AskPage() {
               <Send className="h-4 w-4" /> Ask
             </button>
           </form>
-          <p className="px-4 pb-3 text-[11px] text-[var(--lg-faint)]">Fictional demo nurses only. Suggestions, not decisions: the charge nurse decides. Stress levels are model outputs, not a diagnosis.</p>
+          <p className="px-4 pb-3 text-[11px] text-[var(--lg-faint)]">{testHospital ? "Test nurses with simulated readings." : "Fictional demo nurses only."} Suggestions, not decisions: the charge nurse decides. Stress levels are model outputs, not a diagnosis.</p>
         </div>
       )}
     </AppShell>

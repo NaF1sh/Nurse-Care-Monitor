@@ -5,6 +5,7 @@ import { Activity, ArrowRight, Bell, Check, ChevronDown, ChevronRight, HeartHand
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
+import { SimulatedBandsSummary } from "@/components/simulated-band-panel";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { FALLBACK_NURSES, FALLBACK_PREDICTIONS, useLatestPredictions, useNurses, useOverviewReadings } from "@/lib/queries";
 import { fmtTime, isStale, useStore, WARDS, type NotificationItem } from "@/lib/store";
@@ -92,7 +93,7 @@ export function Dashboard() {
   };
   const refresh=()=>{void nurses.refetch();void preds.refetch();if(!demo&&active.length)void readings.refetch();};
   const metrics: {key:Status|"all";label:string;value:number;sub:string}[]=[{key:"all",label:"Active nurse profiles",value:wardRows.length,sub:`${wardRows.filter(r=>r.current).length} ${demo?"sample":"recent"} sensor feeds`},{key:"normal",label:"Normal estimate",value:counts.normal,sub:"Latest model output"},{key:"moderate",label:"Moderate strain",value:counts.moderate,sub:"Latest model output"},{key:"high",label:"Elevated strain",value:counts.high,sub:"Consider a check-in"},{key:"unknown",label:"Unknown / stale",value:counts.unknown,sub:"No current estimate"}];
-  return <div className="wc-overview">
+  return <div className="wc-overview">{!demo&&<SimulatedBandsSummary/>}
     <header className="wc-heading"><div><div className="wc-kicker"><span className="wc-kicker-mark"><BrandLogo compact /></span> CARE TEAM <span className="wc-kicker-sep">/</span> OVERVIEW</div><h1>Care, in focus<span>.</span></h1><p>Monitor your nursing team and coordinate timely assistance, all in one place.</p></div><div className="wc-heading-actions"><button className="wc-btn wc-secondary" onClick={refresh} aria-label="Refresh data"><RefreshCw size={16} className={nurses.isFetching||preds.isFetching?"wc-spin":""}/> Refresh</button><button className="wc-btn wc-primary" onClick={()=>open()}><Send size={16}/> New notification</button></div></header>
     <div className="wc-mode"><div><span className="wc-mode-dot"/><strong>{demo?"Demonstration workspace":"Authenticated workspace"}</strong><span className="wc-mode-text">{demo?"Original sample nurse profiles and illustrative sensor readings. Not live hardware.":"Database records only. Monitoring and mobile delivery are not clinically validated."}</span></div><Link to="/simulation">{demo?"Open simulation":"View simulation"}<ArrowRight size={15}/></Link></div>
     {!demo&&nurses.data?.some(n=>fallbackIds.has(n.id))&&<div className="wc-warning"><Info size={17}/> The roster query returned demo fallback data. It is hidden in this authenticated view.</div>}

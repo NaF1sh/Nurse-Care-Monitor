@@ -1,13 +1,15 @@
-// Ask NurseCare: a chatbot on Google Gemini (free tier) that answers using the same read-only,
-// demo-only tools as the MCP server. The Gemini key stays on the server (GEMINI_API_KEY); the
-// browser only sends the conversation text. Never send real hospital data through this.
+// Ask NurseCare: a chatbot on Google Gemini (free tier) that answers using the same read-only tools
+// as the MCP server: the fictional demo, or an authorized TEST hospital's test nurses linked to
+// simulated bands (checked as the signed-in user, migration 0009). The Gemini key stays on the server
+// (GEMINI_API_KEY). Real hospital records are never sent through this.
 import { createServerFn } from "@tanstack/react-start";
-import { getBandHistory, getWardStatus, listNurses, recommendNurse, NEEDS, type Need, type ToolConfig } from "./nurse-tools";
+import { getBandHistory, getWardStatus, listNurses, recommendNurse, NEEDS, type Need, type RosterEntry, type ToolConfig } from "./nurse-tools";
+import { optionalSupabaseAuth } from "./optional-auth";
 
 export interface ChatTurn { role: "user" | "assistant"; text: string }
 export type ChatReply =
   | { ok: true; text: string; tools: string[] }
-  | { ok: false; reason: "not_configured" | "rate_limited" | "model_error"; text: string };
+  | { ok: false; reason: "not_configured" | "not_allowed" | "rate_limited" | "model_error"; text: string };
 
 const MAX_TURNS = 12;
 const MAX_CHARS = 1000;
@@ -62,19 +64,40 @@ async function runTool(name: string, args: Record<string, unknown>, cfg: ToolCon
 type Part = { text?: string; functionCall?: { name: string; args?: Record<string, unknown> }; [k: string]: unknown };
 type Content = { role: "user" | "model"; parts: Part[] };
 
-export function validateChat(input: { messages: ChatTurn[] }): { messages: ChatTurn[] } {
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const TEST_SYSTEM = `\nThis is an authorized TEST hospital, not the demo: tools return its test nurse records linked to SIMULATED bands. Always say readings are simulated and the stress level is the model's output on simulated readings. There is no workload, capacity or qualification data: never invent it. Only the supervisor decides and approves any action.`;
+
+export function validateChat(input: { messages: ChatTurn[]; hospitalId?: string | null }): { messages: ChatTurn[]; hospitalId: string | null } {
   if (!input || !Array.isArray(input.messages) || input.messages.length === 0) throw new Error("No message");
   const messages = input.messages.slice(-MAX_TURNS).map((m) => ({
     role: m?.role === "assistant" ? "assistant" as const : "user" as const,
     text: String(m?.text ?? "").slice(0, MAX_CHARS),
   })).filter((m) => m.text.trim());
   if (messages.at(-1)?.role !== "user") throw new Error("Last message must be from the user");
-  return { messages };
+  const hospitalId = input.hospitalId == null ? null : String(input.hospitalId);
+  if (hospitalId !== null && !UUID.test(hospitalId)) throw new Error("Invalid hospital");
+  return { messages, hospitalId };
+}
+
+type RpcCaller = { rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }> };
+
+/**
+ * Test-hospital roster read AS THE SIGNED-IN USER (RLS + consent), never with the service role.
+ * Returns null unless the database confirms the caller belongs to a test hospital.
+ */
+export async function loadTestRoster(client: RpcCaller | null, hospitalId: string): Promise<RosterEntry[] | null> {
+  if (!client) return null;
+  const on = await client.rpc("hospital_simulation_enabled", { _hospital_id: hospitalId });
+  if (on.error || on.data !== true) return null;
+  const roster = await client.rpc("simulated_band_roster", { _hospital_id: hospitalId });
+  if (roster.error || !Array.isArray(roster.data)) return null;
+  return (roster.data as RosterEntry[]).slice(0, 50).map((r) => ({ band_code: String(r.band_code), full_name: String(r.full_name).slice(0, 120), ward: r.ward == null ? null : String(r.ward).slice(0, 60) }));
 }
 
 export const askNurseCare = createServerFn({ method: "POST" })
+  .middleware([optionalSupabaseAuth])
   .inputValidator(validateChat)
-  .handler(async ({ data }): Promise<ChatReply> => {
+  .handler(async ({ data, context }): Promise<ChatReply> => {
     const key = process.env["GEMINI_API_KEY"];
     if (!key) return { ok: false, reason: "not_configured", text: "Ask NurseCare is not switched on yet (no Gemini key on the server)." };
     // Fast "lite" model first (the full Flash model can think for a long time on the free tier),
@@ -82,6 +105,11 @@ export const askNurseCare = createServerFn({ method: "POST" })
     const models = [...new Set([process.env["GEMINI_MODEL"] || "gemini-flash-lite-latest", "gemini-2.5-flash-lite", "gemini-flash-latest"])]
       .map((m) => m.replace(/[^a-z0-9.-]/gi, ""));
     const cfg = toolConfig();
+    if (data.hospitalId) {
+      const roster = await loadTestRoster(context.supabase as unknown as RpcCaller | null, data.hospitalId);
+      if (!roster) return { ok: false, reason: "not_allowed", text: "Ask NurseCare works in the demo workspace or in a test hospital you belong to. Real hospital records are never sent to the AI service." };
+      cfg.roster = roster;
+    }
     const contents: Content[] = data.messages.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.text }] }));
     const used: string[] = [];
     // One overall budget so the user never waits more than about 40 seconds.
@@ -89,7 +117,7 @@ export const askNurseCare = createServerFn({ method: "POST" })
     const failures: string[] = [];
 
     for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
-      const body = JSON.stringify({ systemInstruction: { parts: [{ text: SYSTEM }] }, contents, tools: TOOLS, generationConfig: { temperature: 0.3, maxOutputTokens: 600 } });
+      const body = JSON.stringify({ systemInstruction: { parts: [{ text: cfg.roster ? SYSTEM + TEST_SYSTEM : SYSTEM }] }, contents, tools: TOOLS, generationConfig: { temperature: 0.3, maxOutputTokens: 600 } });
       let res: Response | null = null;
       let model = models[0]!;
       attempts: for (const m of models) {

@@ -117,3 +117,26 @@ export function applyServerBand(rows: ServerBandRow[]) {
   }
   if (changed) { localStorage.setItem(KEY, JSON.stringify(all)); listeners.forEach((l) => l()); }
 }
+
+// ---- Test hospital (migration 0009) -----------------------------------------
+const hospitalSeen = new Map<string, string>();
+/**
+ * Alerts for simulated bands linked to a test hospital's own nurses. Same fresh-prediction rule as the
+ * demo, but each alert is labelled simulated, opens that nurse's profile (support workflow), and nothing
+ * is written to the demo workspace's local store, so test nurses never mix with fictional demo data.
+ */
+export function applyTestHospitalBand(rows: (ServerBandRow & { nurse_id: string })[]) {
+  if (typeof window === "undefined") return;
+  for (const r of rows) {
+    if (!r.stress_level || !r.result_at || r.phase !== "prediction") continue;
+    const at = Date.parse(r.result_at); if (!Number.isFinite(at) || Date.now() - at > 5 * 60_000 || at > Date.now()) continue;
+    const seen = hospitalSeen.get(r.nurse_id);
+    if (seen !== r.stress_level) {
+      const a = alertFor(r.name, r.ward, seen as SimStress["level"] | undefined, r.stress_level);
+      if (a) pushAlert({ ...a, title: `[Simulated] ${a.title}`, detail: `${a.detail.replace("Live bands:", "Simulated band:")} Model output on simulated readings, not a measurement.`, href: `/nurses/${r.nurse_id}` });
+    }
+    hospitalSeen.set(r.nurse_id, r.stress_level);
+  }
+}
+/** Test helper: forget which levels were already announced. */
+export function resetTestHospitalBandAlerts() { hospitalSeen.clear(); }

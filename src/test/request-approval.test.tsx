@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({ notify: vi.fn(), send: vi.fn(), live: false })
 vi.mock("@/components/app-shell", () => ({
   AppShell: ({ children }: { children: React.ReactNode }) => children,
 }));
+vi.mock("@/lib/i18n", () => ({ useUiText: () => (text: string) => text }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: () => mocks.send }));
 vi.mock("@/lib/notifications.functions", () => ({ sendNurseNotifications: () => {} }));
 vi.mock("@/lib/queries", () => ({

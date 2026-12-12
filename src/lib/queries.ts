@@ -4,6 +4,7 @@ import type { ActionType, StressLevel } from "./store";
 import { useStore } from "./store";
 import { canQueryData, orgScopeKey } from "./org-context";
 import { untypedRpc } from "./rpc";
+import type { SimulatedBandLink } from "./simulated-bands";
 
 export interface Nurse {
   id: string;
@@ -398,6 +399,41 @@ export function useDemoBand(enabled: boolean) {
       if (error) return []; // Table not created yet: behave as if the band simulation is off.
       return (data ?? []) as DemoBandRow[];
     },
+  });
+}
+
+/**
+ * Simulated bands in the active TEST hospital (migration 0009). `enabled` is true only when the
+ * database says this hospital is a test hospital and the user is a member; links are RLS-filtered
+ * to nurses the user may view (consent). Real hospitals and missing migrations give enabled=false.
+ */
+export function useSimulatedBands() {
+  const scope = useDataScope();
+  const query = useQuery({
+    queryKey: [...scope.key, "simulated-bands"],
+    enabled: scope.enabled && !scope.isDemo && !!scope.hospitalId,
+    refetchInterval: 60_000,
+    retry: false,
+    queryFn: async (): Promise<{ enabled: boolean; links: SimulatedBandLink[] }> => {
+      const { data: on, error } = await untypedRpc("hospital_simulation_enabled", { _hospital_id: scope.hospitalId });
+      if (error || on !== true) return { enabled: false, links: [] };
+      const { data, error: rosterError } = await untypedRpc("simulated_band_roster", { _hospital_id: scope.hospitalId });
+      if (rosterError) return { enabled: true, links: [] };
+      return { enabled: true, links: (data ?? []) as SimulatedBandLink[] };
+    },
+  });
+  return { enabled: query.data?.enabled ?? false, links: query.data?.links ?? [], isLoading: query.isLoading };
+}
+
+export function useSetSimulatedBandLink() {
+  const qc = useQueryClient();
+  const scope = useDataScope();
+  return useMutation({
+    mutationFn: async ({ nurseId, code }: { nurseId: string; code: string | null }) => {
+      const { error } = await untypedRpc("set_simulated_band_link", { _nurse_id: nurseId, _band_code: code });
+      if (error) throw new Error("Could not change the simulated band. Only a supervisor or admin of a test hospital can do this.");
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: [...scope.key, "simulated-bands"] }),
   });
 }
 

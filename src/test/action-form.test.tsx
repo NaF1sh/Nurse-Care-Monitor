@@ -14,7 +14,7 @@ vi.mock("@/lib/store", () => ({
     isDemoMode: false,
   }),
 }));
-vi.mock("@/lib/i18n", () => ({ useT: () => (key: string) => key }));
+vi.mock("@/lib/i18n", () => ({ useT: () => (key: string) => key, useUiText: () => (text: string) => text }));
 import { ActionForm } from "@/components/action-form";
 import { pendingKey, readPending } from "@/lib/pending-operations";
 const key = pendingKey("approval", "supervisor", "hospital-a", "nurse-a");
