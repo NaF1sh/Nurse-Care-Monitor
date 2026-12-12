@@ -10,7 +10,7 @@ export const ANSWER_TIMEOUT_MS = 2 * 60_000;
 /** Stop after this many nurses and hand over to the charge nurse. */
 export const MAX_ATTEMPTS = 3;
 
-export type AttemptState = "waiting" | "accepted" | "declined" | "no_answer" | "not_delivered";
+export type AttemptState = "waiting" | "accepted" | "declined" | "no_answer" | "not_delivered" | "uncertain";
 
 export interface Attempt {
   nurseId: string;
@@ -19,6 +19,8 @@ export interface Attempt {
   state: AttemptState;
   /** Message id when stored in the database (live mode). */
   messageId?: string;
+  /** True only for local scripted demonstrations; live timeouts must not route onward. */
+  simulated?: boolean;
 }
 
 export type NextStep =
@@ -35,7 +37,7 @@ export function applyTimeout(attempts: Attempt[], now: number, timeoutMs = ANSWE
 /** Record a reply from the nurse's phone ("accepted" / "declined"); other replies are ignored. */
 export function applyReply(attempts: Attempt[], nurseId: string, reply: string | null | undefined): Attempt[] {
   if (reply !== "accepted" && reply !== "declined") return attempts;
-  return attempts.map((a) => (a.nurseId === nurseId && a.state === "waiting" ? { ...a, state: reply } : a));
+  return attempts.map((a) => (a.nurseId === nurseId && (a.state === "waiting" || a.state === "no_answer") ? { ...a, state: reply } : a));
 }
 
 /**
@@ -45,6 +47,10 @@ export function applyReply(attempts: Attempt[], nurseId: string, reply: string |
 export function nextStep(rankedNurseIds: string[], attempts: Attempt[], now: number, timeoutMs = ANSWER_TIMEOUT_MS, maxAttempts = MAX_ATTEMPTS): NextStep {
   const accepted = attempts.find((a) => a.state === "accepted");
   if (accepted) return { kind: "done", nurseId: accepted.nurseId };
+
+  if (attempts.some((a) => a.state === "uncertain" || (a.state === "no_answer" && !a.simulated))) {
+    return { kind: "escalate", reason: "Delivery or response is uncertain. Check notification history and contact the nurse before requesting another person; the original request may still be accepted." };
+  }
 
   const waiting = attempts.find((a) => a.state === "waiting");
   if (waiting) return { kind: "wait", nurseId: waiting.nurseId, msLeft: Math.max(0, timeoutMs - (now - waiting.sentAt)) };

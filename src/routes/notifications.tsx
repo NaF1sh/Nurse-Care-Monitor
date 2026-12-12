@@ -106,7 +106,7 @@ function NotificationsPage() {
       const r = await sendToPhones({ data: { nurse_ids: nurseIds, category, priority, subject: finalSubject, message: message.trim(), requires_ack: requiresAck } });
       addNotification({ recipients: selectedRecipients, category, priority, subject: finalSubject, message: message.trim(), requiresAck });
       const pushNote =
-        r.push_status === "sent" ? `Push delivered to ${r.devices_notified} device${r.devices_notified === 1 ? "" : "s"}.`
+        r.push_status === "sent" ? `Firebase accepted push submissions for ${r.devices_notified} device${r.devices_notified === 1 ? "" : "s"}. Device delivery is unverified.`
         : r.push_status === "unavailable" ? `Push is not configured on the server (${r.push_problem === "not_json" ? "FIREBASE_SERVICE_ACCOUNT_JSON is not valid JSON" : r.push_problem === "missing_fields" ? "FIREBASE_SERVICE_ACCOUNT_JSON is not a service-account key" : "FIREBASE_SERVICE_ACCOUNT_JSON is missing"}); nurses see it when they open the app.`
         : r.push_status === "no_devices" ? "No registered phones yet; nurses see it when they open the app."
         : "Push delivery failed; nurses see it when they open the app.";

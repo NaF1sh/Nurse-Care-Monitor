@@ -10,13 +10,15 @@ import { demoShift } from "@/lib/capacity-demo";
 import { sendNurseNotifications } from "@/lib/notifications.functions";
 import { useLatestPredictions, useNurses, useSentNotifications } from "@/lib/queries";
 import { isStale, useStore, WARDS } from "@/lib/store";
+import { clearPending, pendingKey, readPending, savePending, withPendingLock, type PendingOperation } from "@/lib/pending-operations";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/request")({
   head: () => ({ meta: [{ title: "Request a nurse — NurseCare Monitor" }, { name: "description", content: "Ask for a nurse in one step; NurseCare finds the nurse with room and sends her the details." }] }),
   component: () => (
     <AppShell title="Request a nurse">
-      <RequestPage />
+      <ScopedRequestPage />
     </AppShell>
   ),
 });
@@ -37,6 +39,11 @@ interface ActiveRequest {
   note: string;
   ranked: string[];
   attempts: Attempt[];
+}
+
+function ScopedRequestPage() {
+  const { user, org, isDemoMode } = useStore();
+  return <RequestPage key={`${user?.id}:${org.activeHospitalId}:${isDemoMode}`} />;
 }
 
 function RequestPage() {
@@ -69,6 +76,38 @@ function RequestPage() {
   const [req, setReq] = useState<ActiveRequest | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const sendingRef = useRef(false);
+  const [sending, setSending] = useState(false);
+  const recoveryKey = live && user && org.activeHospitalId ? pendingKey("request", user.id, org.activeHospitalId) : null;
+  const [pending, setPending] = useState<PendingOperation | null>(null);
+  const [recoveryReady, setRecoveryReady] = useState(demo);
+  const [recoveryError, setRecoveryError] = useState("");
+  const [manuallyReconciled, setManuallyReconciled] = useState(false);
+  useEffect(() => {
+    if (!recoveryKey) return;
+    const refresh = (event?: StorageEvent) => {
+      if (event && event.key !== null && event.key !== recoveryKey) return;
+      setManuallyReconciled(false);
+      try { setPending(readPending(recoveryKey)); setRecoveryError(""); }
+      catch { setRecoveryError("Recovery storage is unavailable or invalid. Reconcile history before sending another request."); }
+      setRecoveryReady(true);
+    };
+    refresh();
+    window.addEventListener("storage", refresh);
+    return () => window.removeEventListener("storage", refresh);
+  }, [recoveryKey]);
+
+  async function reconcileRequest() {
+    if (!recoveryKey || !pending || !manuallyReconciled) return;
+    try {
+      await withPendingLock(recoveryKey, async () => {
+        const current = readPending(recoveryKey);
+        if (current?.requestId !== pending.requestId || current?.notificationId !== pending.notificationId)
+          throw new Error("The pending request changed. Review its outcome again.");
+        clearPending(recoveryKey, pending.requestId);
+      });
+      setPending(readPending(recoveryKey)); setReq(null); setManuallyReconciled(false);
+    } catch { setRecoveryError("Could not clear the reconciled marker. No new request was sent."); }
+  }
   const activeWard = wards.includes(ward) ? ward : wards[0] ?? ward;
   const nameOf = (id: string) => team.find((n) => n.id === id)?.name ?? "Nurse";
   const needLabel = (v: Need) => NEEDS.find((n) => n.value === v)!.label;
@@ -86,46 +125,62 @@ function RequestPage() {
     if (!live || !req || !sentQ.data) return;
     let attempts = req.attempts;
     for (const a of attempts) {
-      if (a.state !== "waiting" || !a.messageId) continue;
+      if ((a.state !== "waiting" && a.state !== "no_answer") || !a.messageId) continue;
       const m = sentQ.data.find((x) => x.id === a.messageId);
       if (m?.response) attempts = applyReply(attempts, a.nurseId, m.response);
     }
     if (attempts !== req.attempts) setReq({ ...req, attempts });
   }, [sentQ.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Drive the request: time out, then send to the next nurse.
+  // Time out locally; every later request still requires explicit approval.
   useEffect(() => {
     if (!req) return;
     const timed = applyTimeout(req.attempts, now);
     if (timed.some((a, i) => a.state !== req.attempts[i]?.state)) { setReq({ ...req, attempts: timed }); return; }
-    const step = nextStep(req.ranked, req.attempts, now);
-    if (step.kind === "send" && !sendingRef.current) void sendTo(step.nurseId, req);
-  }, [req, now]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Every recipient requires supervisor review; no automatic live escalation.
+  }, [req, now]);
 
   async function sendTo(nurseId: string, r: ActiveRequest) {
+    if (sendingRef.current || (!demo && (!live || !recoveryReady || !!recoveryError))) return;
     sendingRef.current = true;
+    setSending(true);
     const where = `${r.ward}${r.bed ? `, ${r.bed}` : ""}`;
     const subject = `${r.urgent ? "Urgent: " : ""}${needLabel(r.need)} · ${where}`;
     const message = `${needLabel(r.need)} needed at ${where}. Requested by ${user?.full_name ?? "the ward"}.${r.note ? ` Note: ${r.note}` : ""} Please accept or decline.`;
-    const attempt: Attempt = { nurseId, nurseName: nameOf(nurseId), sentAt: Date.now(), state: "waiting" };
+    const attempt: Attempt = { nurseId, nurseName: nameOf(nurseId), sentAt: Date.now(), state: "waiting", simulated: demo };
     try {
       if (live) {
-        const res = await sendToPhones({ data: { nurse_ids: [nurseId], category: "assistance", priority: r.urgent ? "urgent" : "normal", subject, message, requires_ack: true } });
-        const id = res.notification_ids[0];
-        if (id) attempt.messageId = id;
-        else attempt.state = "not_delivered";
+        if (!recoveryKey) throw new Error("No active hospital.");
+        await withPendingLock(recoveryKey, async () => {
+          if (readPending(recoveryKey)) throw new Error("An earlier request needs reconciliation. Review Notifications before sending again.");
+          const marker: PendingOperation = { requestId: crypto.randomUUID() };
+          savePending(recoveryKey, marker); setPending(marker);
+          const res = await sendToPhones({ data: { nurse_ids: [nurseId], category: "assistance", priority: r.urgent ? "urgent" : "normal", subject, message, requires_ack: true } });
+          const id = res.notification_ids[0];
+          if (id) {
+            attempt.messageId = id;
+            const stored = { ...marker, notificationId: id };
+            savePending(recoveryKey, stored); setPending(stored);
+          } else {
+            attempt.state = "not_delivered";
+            clearPending(recoveryKey, marker.requestId); setPending(null);
+          }
+        });
       } else {
         addNotification({ recipients: [attempt.nurseName], category: "assistance", priority: r.urgent ? "urgent" : "normal", subject, message, requiresAck: true });
       }
-    } catch {
-      attempt.state = "not_delivered";
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Outcome unknown. Check notification history.");
+      attempt.state = "uncertain";
     } finally {
       setReq((cur) => (cur ? { ...cur, attempts: [...cur.attempts, attempt] } : cur));
       sendingRef.current = false;
+      setSending(false);
     }
   }
 
   const start = () => {
+    if (!demo && (!recoveryReady || pending || recoveryError)) return;
     const kind = NEEDS.find((n) => n.value === need)!;
     const result = recommendForRequest(team, { ward: activeWard, priority: urgent ? "urgent" : "routine", heavy: kind.heavy });
     setNow(Date.now());
@@ -143,10 +198,18 @@ function RequestPage() {
     <div className="mx-auto max-w-2xl space-y-5">
       <header>
         <h1 className="text-lg font-semibold text-[var(--lg-ink)]">Request a nurse</h1>
-        <p className="mt-1 text-sm text-[var(--lg-body)]">Say what you need. NurseCare finds the nurse with the most room and sends the details to her phone. If she can't, it asks the next one.</p>
+        <p className="mt-1 text-sm text-[var(--lg-body)]">Review a suggested recipient, confirm eligibility and approve each support request. Acceptance does not transfer a clinical assignment.</p>
+        {!demo && <p className="mt-2 text-sm text-[var(--lg-muted)]">Live workload, shift coverage and qualifications are not connected. Verify these with the ward before approval; a physiological indicator alone does not establish capacity.</p>}
         {demo && <p className="mt-1 text-[11px] text-[var(--lg-faint)]">Demo: sample nurses, no real phones.</p>}
       </header>
 
+      {!demo && recoveryError && <p role="alert" className="text-sm text-destructive">{recoveryError}</p>}
+      {!demo && pending && <section className="space-y-3 rounded-xl border p-4 text-sm">
+        <p>A previous support request is stored or uncertain. No automatic resend will occur. {pending.notificationId ? `Notification reference: ${pending.notificationId}.` : "The previous request may have been saved even if no receipt arrived."}</p>
+        <a href="/notifications" className="underline">Review notification history</a>
+        <label className="flex items-start gap-2"><input type="checkbox" checked={manuallyReconciled} onChange={(e) => setManuallyReconciled(e.target.checked)} />I checked the stored history and confirmed the previous request's outcome with the nurse or ward before asking anyone else.</label>
+        <Button variant="outline" disabled={!manuallyReconciled || sending} onClick={() => void reconcileRequest()}>Clear reconciled request</Button>
+      </section>}
       {!req ? (
         <section className="space-y-4 rounded-xl border border-[var(--lg-line)] bg-[var(--lg-surface)] p-5 shadow-xs">
           <div>
@@ -173,14 +236,14 @@ function RequestPage() {
             ))}
           </div>
           <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} placeholder="Short note (optional)" className="h-10 w-full rounded-md border border-[var(--lg-line)] px-3 text-sm" />
-          <Button onClick={start} className="h-11 w-full bg-[var(--lg-teal)] text-sm font-semibold text-[var(--lg-on)] hover:bg-[var(--lg-ink2)]"><Send className="mr-2 h-4 w-4" /> Find a nurse and send</Button>
+          <Button disabled={(!demo && (!live || !recoveryReady || !!pending || !!recoveryError)) || nursesQ.isLoading || nursesQ.isError || predsQ.isError} onClick={start} className="h-11 w-full bg-[var(--lg-teal)] text-sm font-semibold text-[var(--lg-on)] hover:bg-[var(--lg-ink2)]"><Send className="mr-2 h-4 w-4" /> Review suggested recipient</Button>
         </section>
       ) : (
         <section className="space-y-4 rounded-xl border border-[var(--lg-line)] bg-[var(--lg-surface)] p-5 shadow-xs">
           <div className="text-sm text-[var(--lg-ink)]"><strong>{req.urgent ? "Urgent: " : ""}{needLabel(req.need)}</strong> · {req.ward}{req.bed ? `, ${req.bed}` : ""}</div>
 
           {step?.kind === "done" && (
-            <div className="flex items-center gap-2 rounded-lg bg-[var(--lg-okbg)] p-3 text-sm font-semibold text-[var(--lg-okt)]"><CheckCircle2 className="h-5 w-5" /> {nameOf(step.nurseId)} accepted and is on her way.</div>
+            <div className="flex items-center gap-2 rounded-lg bg-[var(--lg-okbg)] p-3 text-sm font-semibold text-[var(--lg-okt)]"><CheckCircle2 className="h-5 w-5" /> {nameOf(step.nurseId)} accepted the request. Confirm coverage with the ward before changing assignments.</div>
           )}
           {step?.kind === "escalate" && (
             <div className="flex items-start gap-2 rounded-lg bg-[var(--lg-badbg)] p-3 text-sm text-[var(--lg-badt)]"><AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" /> {step.reason}</div>
@@ -200,7 +263,8 @@ function RequestPage() {
                     {a.state === "accepted" && "accepted"}
                     {a.state === "declined" && "declined"}
                     {a.state === "no_answer" && "didn't answer in time"}
-                    {a.state === "not_delivered" && "could not be reached"}
+                    {a.state === "not_delivered" && "not stored; no notification created"}
+                    {a.state === "uncertain" && "outcome unknown; check history before retrying"}
                   </span>
                 </div>
                 {demo && a.state === "waiting" && (
@@ -212,13 +276,16 @@ function RequestPage() {
                 )}
               </li>
             ))}
-            {step?.kind === "send" && <li className="flex items-center gap-2 p-3 text-sm text-[var(--lg-muted)]"><Loader2 className="h-4 w-4 animate-spin" /> Sending to {nameOf(step.nurseId)}…</li>}
+            {step?.kind === "send" && <li className="space-y-2 p-3 text-sm">
+              <p>Suggested recipient: <strong>{nameOf(step.nurseId)}</strong>. Verify current capacity, qualifications and coverage before sending.</p>
+              <Button disabled={sending || (!demo && (!live || !!pending || !!recoveryError))} onClick={() => void sendTo(step.nurseId, req)}>{sending ? "Saving request..." : "Approve and notify nurse"}</Button>
+            </li>}
           </ol>
 
           {req.attempts.some((a) => a.state === "waiting") && (
-            <p className="flex items-start gap-1.5 text-[11px] text-[var(--lg-faint)]"><Smartphone className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Her phone shows "Assistance requested". She opens the app to see where, what and who asked, then taps Accept or Decline. If she doesn't answer in 2 minutes, the next nurse is asked.</p>
+            <p className="flex items-start gap-1.5 text-[11px] text-[var(--lg-faint)]"><Smartphone className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Her phone shows "Assistance requested". She opens the app to see where, what and who asked, then taps Accept or Decline. After 2 minutes without a reply, live routing pauses for supervisor follow-up. Push submission does not confirm device delivery.</p>
           )}
-          <Button variant="outline" onClick={() => setReq(null)} className="h-9 w-full text-sm"><RotateCcw className="mr-2 h-4 w-4" /> New request</Button>
+          <Button disabled={sending || (!demo && req.attempts.some((a) => ["waiting", "no_answer", "uncertain"].includes(a.state)))} variant="outline" onClick={() => setReq(null)} className="h-9 w-full text-sm"><RotateCcw className="mr-2 h-4 w-4" /> New request</Button>
         </section>
       )}
     </div>

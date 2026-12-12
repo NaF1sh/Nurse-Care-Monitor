@@ -315,7 +315,7 @@ function NurseDetails() {
                 <YAxis domain={["dataMin - 10", "dataMax + 10"]} stroke="#8E9FB8" fontSize={11} tickLine={false} />
                 <Tooltip
                   content={({ active, payload }) => {
-                    if (active && payload && payload.length) {
+                    if (active && payload?.[0]) {
                       return (
                         <div className="rounded-xl border border-[#E2E7EF] bg-white p-2.5 shadow-lg text-xs">
                           <p className="font-extrabold text-[#08242d]">{payload[0].payload.time}</p>

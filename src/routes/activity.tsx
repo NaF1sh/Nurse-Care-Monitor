@@ -15,7 +15,7 @@ import { useState } from "react";
 import { AppShell } from "@/components/app-shell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useStore, fmtTimeSec } from "@/lib/store";
-import { useActions } from "@/lib/queries";
+import { useActions, useSentNotifications } from "@/lib/queries";
 
 export const Route = createFileRoute("/activity")({
   head: () => ({
@@ -41,18 +41,19 @@ interface ActivityEvent {
   title: string;
   detail: string;
   actor: string;
-  status: "completed" | "in_progress" | "alert";
+  status: "completed" | "in_progress" | "alert" | "recorded";
 }
 
 function ActivityPage() {
-  const { notifications, supportRequests } = useStore();
+  const { notifications, supportRequests, isDemoMode } = useStore();
+  const sentQuery = useSentNotifications();
   const actionsQuery = useActions();
   const actions = actionsQuery.data ?? [];
   const [filterType, setFilterType] = useState<string>("all");
 
   // Compile combined events
   const events: ActivityEvent[] = [
-    ...notifications.map((n) => ({
+    ...(isDemoMode ? notifications : []).map((n) => ({
       id: n.id,
       time: n.sentAt,
       type: "notification" as const,
@@ -61,7 +62,7 @@ function ActivityPage() {
       actor: "Lead Supervisor",
       status: (n.status === "acknowledged" ? "completed" : "in_progress") as "completed" | "in_progress",
     })),
-    ...supportRequests.map((sr) => ({
+    ...(isDemoMode ? supportRequests : []).map((sr) => ({
       id: sr.id,
       time: sr.createdAt,
       type: "support" as const,
@@ -77,26 +78,17 @@ function ActivityPage() {
       title: `Supervisor action logged: ${a.action_type}`,
       detail: a.note || "Intervention logged without additional note.",
       actor: "Supervisor",
-      status: "completed" as const,
+      status: "recorded" as const,
     })),
-    {
-      id: "EVT-01",
-      time: new Date(Date.now() - 4 * 60 * 1000).toISOString(),
-      type: "alert",
-      title: "Elevated physiological strain flag (N-001 ICU)",
-      detail: "Heart rate sustained above baseline (+22 bpm, low motion).",
-      actor: "Classical ML Model v1.2",
-      status: "alert",
-    },
-    {
-      id: "EVT-02",
-      time: new Date(Date.now() - 35 * 60 * 1000).toISOString(),
-      type: "device",
-      title: "Smartwatch Telemetry Active",
-      detail: "Galaxy Watch4 paired and 4 Hz stream validated across all duty nurses.",
-      actor: "Device Bridge",
-      status: "completed",
-    },
+    ...(isDemoMode ? [] : (sentQuery.data ?? [])).map((n): ActivityEvent => ({
+      id: `notification-${n.id}`,
+      time: n.created_at,
+      type: "notification",
+      title: n.subject,
+      detail: `Stored ${fmtTimeSec(n.created_at)}. ${n.read_at ? `Opened ${fmtTimeSec(n.read_at)}.` : "Not opened yet."} ${n.acknowledged_at ? `${n.response ?? "Responded"} ${fmtTimeSec(n.acknowledged_at)}.` : "No recorded response."} Device delivery is not confirmed.`,
+      actor: "Supervisor",
+      status: n.acknowledged_at ? "completed" : "in_progress",
+    })),
   ].sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime());
 
   const filtered = events.filter((e) => filterType === "all" || e.type === filterType);
@@ -105,9 +97,9 @@ function ActivityPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl font-extrabold text-[#08242d] tracking-tight">Clinical Activity Timeline & Audit Trail</h2>
+          <h2 className="text-xl font-extrabold text-[#08242d] tracking-tight">Support Activity History</h2>
           <p className="text-xs text-[#64748B]">
-            Verifiable chronological log of alerts, check-ins, messages, relief assignments and outcomes.
+            {isDemoMode ? "Simulated history for fictional nurses. No device delivery or clinical outcomes are verified." : "Recorded supervisor actions and recent notifications for this hospital. A logged action does not confirm completion or recovery."}
           </p>
         </div>
 
@@ -124,6 +116,9 @@ function ActivityPage() {
         </select>
       </div>
 
+      {(actionsQuery.isError || (!isDemoMode && sentQuery.isError)) && <p role="alert" className="text-sm text-destructive">Some history could not be loaded. Refresh before concluding that no action was taken.</p>}
+      {(actionsQuery.isLoading || (!isDemoMode && sentQuery.isLoading)) && <p role="status">Loading recorded history...</p>}
+      {filtered.length === 0 && !actionsQuery.isLoading && <p className="text-sm text-muted-foreground">No recorded events match this filter.</p>}
       <Card className="rounded-2xl border-[#E2E7EF] p-6 shadow-2xs bg-white">
         <div className="space-y-6 relative before:absolute before:inset-0 before:left-3.5 before:w-0.5 before:bg-[#EEF2F7]">
           {filtered.map((item) => (

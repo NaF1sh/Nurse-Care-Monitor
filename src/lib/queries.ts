@@ -200,7 +200,8 @@ export function useNurseDetail(id: string) {
         return { nurse: n.data as Nurse, reading: r.data?.[0] ?? null, predictions: (p.data ?? []) as Prediction[] };
       }
 
-      const foundNurse = FALLBACK_NURSES.find((n) => n.id === id || n.nurse_code === id) ?? FALLBACK_NURSES[0];
+      const foundNurse = FALLBACK_NURSES.find((n) => n.id === id || n.nurse_code === id) ;
+      if (!foundNurse) return null;
       const foundPred = FALLBACK_PREDICTIONS.find((p) => p.nurse_id === foundNurse.id);
       return {
         nurse: foundNurse,
@@ -208,7 +209,7 @@ export function useNurseDetail(id: string) {
           id: "read-01",
           nurse_id: foundNurse.id,
           heart_rate: 76.5,
-          skin_temperature: 36.6,
+          temperature: 36.6,
           accel_x: 0.04,
           accel_y: 0.12,
           accel_z: 0.98,
@@ -415,6 +416,45 @@ export function useDemoBandHistory(enabled: boolean, minutes = 90) {
       const { data, error } = await q;
       if (error) return null; // History table not created yet.
       return (data ?? []) as DemoBandPoint[];
+    },
+  });
+}
+
+
+/** Atomic, explicitly approved support note + nurse inbox message; manual logging remains independent. */
+export function useApproveIntervention() {
+  const scope = useDataScope();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (a: { requestId: string; nurseId: string; predictionId: string | null; actionType: ActionType; note: string }) => {
+      if (scope.isDemo) throw new Error(DEMO_READ_ONLY_MESSAGE);
+      const { data, error } = await untypedRpc("approve_support_intervention", {
+        _request_id: a.requestId, _nurse_id: a.nurseId, _prediction_id: a.predictionId,
+        _action_type: a.actionType, _note: a.note,
+      });
+      if (error || typeof data !== "string") throw new Error(error?.code === "PGRST202"
+        ? "Support approval requires migration 0008. Manual action logging is still available."
+        : "Approval could not be confirmed. Retry the same approval safely, or check Activity History. Stale predictions require a fresh review.");
+      return data;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: scope.key }),
+  });
+}
+
+
+/** Reconcile an opaque approval marker using the current user's RLS-enforced session. */
+export function useFindIntervention() {
+  const scope = useDataScope();
+  const { user } = useStore();
+  return useMutation({
+    mutationFn: async (a: { requestId: string; nurseId: string }) => {
+      if (!user || scope.isDemo || !scope.hospitalId) throw new Error("An active hospital workspace is required.");
+      const { data, error } = await scoped(supabase.from("manual_actions").select("notification_id"), scope.hospitalId)
+        .filter("intervention_request_id", "eq", a.requestId).eq("nurse_id", a.nurseId)
+        .eq("created_by", user.id).maybeSingle();
+      if (error) throw new Error("Could not check the recorded approval. Keep the original request ID and try again.");
+      const row = data as unknown as { notification_id: string | null } | null;
+      return row?.notification_id ?? null;
     },
   });
 }

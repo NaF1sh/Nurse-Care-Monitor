@@ -322,10 +322,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         enterDemoMode,
         exitDemoMode,
         logout,
-        notifications,
+        notifications: isDemoMode ? notifications : [],
         addNotification,
         updateNotificationStatus,
-        supportRequests,
+        supportRequests: isDemoMode ? supportRequests : [],
         assignSupportRequest,
         resolveSupportRequest,
       }}

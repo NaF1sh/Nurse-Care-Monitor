@@ -17,8 +17,9 @@ Still binary: NORMAL vs ALERT (= sustained high stress). The website shows ALERT
 "moderate"; on the dashboard, Limited/amber comes from workload plus stress, not from a model label.
 
 ### Review fixes (after an external review)
-- Unreliable readings (out-of-distribution guard) need **stronger evidence both ways**: +0.15 probability to
-  raise ALERT and 0.15 lower to clear it. (Freezing the state was tried first, but the guard flags the
+- Unreliable readings (out-of-distribution guard) need **stronger evidence both ways**: to raise ALERT the
+  probability must exceed the threshold plus 15% of the headroom above it (always reachable, even for a
+  0.86 threshold), and to clear it must fall below 85% of the normal clear level. (Freezing the state was tried first, but the guard flags the
   simulated bands as atypical, so nothing could ever alert or clear.)
 - A gap longer than 5 s in live readings restarts the 60 s window instead of joining data across the gap.
 - Every setting that affects features (`iqr_floor`, `z_clip`, sampling, window, calibration) is restored
@@ -45,6 +46,9 @@ Now:
   both classes (at least 50 each), and every cross-validation fold must contain both classes, or the
   notebook stops with the counts. Folds are never skipped and no samples are invented.
 - **Class-aware, nurse-grouped splits:** StratifiedGroupKFold for both the held-out group and the folds.
+- **Train-only nurses:** nurses with fewer than 20 windows of either class (in the real data 15, F5, BG and
+  others are almost always high) stay in every training set but are never test nurses, because calm vs
+  stressed cannot be scored for someone who is never calm. Scores use testable nurses only.
 - The notebook reports how often the reliability guard fires on the simulated demo band.
 
 ## Files (folder `model/`)
