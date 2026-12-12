@@ -121,3 +121,40 @@ Next: review/apply 0008 to a test project, perform the physical checklist and br
 - `src/test/db/multi-tenant-rls.test.ts`
 - `src/test/nurse-tools.test.ts`
 - `src/test/request-approval.test.tsx`
+
+## Test hospital simulated monitoring (2026-12-12)
+
+Goal: show the full WeCare loop inside one authenticated test hospital (nursecare-test) without requiring the public demo. The demo workspace stays as an optional guest experience.
+
+What changed (reusing the existing scheduler, `/api/demo-band-tick`, Gradio inference, band tables, alerts, action form, notifications and assistant tools):
+- Migration `drizzle/migrations/0009_test_hospital_simulation.sql` (depends on 0001 and 0003; not applied remotely):
+  - `hospitals.is_simulation_sandbox` defaults to false. It is not in the tenant UPDATE grant, so only an operator can set it.
+  - `simulated_band_links` links a band code to an existing test nurse. Composite tenant foreign key, one band per nurse.
+  - A trigger rejects links in non-test hospitals.
+  - Reads require `authorize_nurse_action(..., 'nurse.view_summary')`, which covers membership and consent.
+  - RPCs: `hospital_simulation_enabled`, `set_simulated_band_link` (hospital admin or supervisor of a consented nurse), and `simulated_band_roster` (security invoker, read-only).
+- Simulated readings and model results stay in `demo_band_state`/`demo_band_history`. Nothing is written to `sensor_readings`, `predictions` or other hospital records. Test-hospital alerts do not write the demo workspace's local store.
+- UI:
+  - Live Bands and Live Feed work in a test hospital, showing linked test nurses only.
+  - Nurse profile: a Simulated band panel (link/unlink, latest result).
+  - Overview: a simulated monitoring strip.
+  - Alert toasts are titled `[Simulated]` and open the nurse profile.
+  - Every surface states that readings are simulated (not measurements) and that the stress level is the model's actual output on them.
+- Supervisor action uses the existing nurse-profile action form (explicit approval, optional inbox notification via `approve_support_intervention` with no prediction ID) and the existing Notifications composer for push.
+- Ask NurseCare accepts an optional `hospitalId`. The server reads the roster as the signed-in user (RLS) and works only if the database confirms a test hospital. In that mode the tools list linked test nurses and band history, give no workload or capacity recommendation (none is recorded), and handbook RAG is unchanged. Test nurse names and simulated results are sent to Gemini; real hospitals send nothing.
+
+Verification:
+- 201 tests ran: 190 passed, plus 9 new tests (2 PGlite RLS, 7 unit).
+- The 11 failures (`action-form`, `request-approval`) come from the uncommitted `useUiText` localization edits in the working tree. They pass with those three files stashed.
+- `tsc --noEmit` passed, `npm run build` passed, and `mcp:test` passed.
+- No browser run against a hosted test hospital: the migration is not applied.
+
+Manual steps (need approval):
+1. In the nursecare-test Supabase project, run 0009 (after 0003–0007).
+2. Then run `UPDATE public.hospitals SET is_simulation_sandbox = true WHERE slug = '<test hospital slug>';`
+3. As a supervisor, open a consented test nurse's profile and choose a band (N-001…N-005; N-003 is the calm control).
+
+Limits:
+- The five bands are shared with demo visitors, who can also raise or rest them.
+- Linking a band starts no new calibration.
+- An approved support action references no prediction, because simulated results are not hospital predictions.

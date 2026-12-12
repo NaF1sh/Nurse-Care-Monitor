@@ -1,3 +1,4 @@
+import { useUiText } from "@/lib/i18n";
 import { Link, useNavigate, useLocation } from "@tanstack/react-router";
 import {
   Activity,
@@ -58,6 +59,7 @@ interface NavSection {
 }
 
 export function AppShell({ title, children }: { title: string; children: ReactNode }) {
+  const ui = useUiText();
   const { user, loading, logout, isDemoMode, org, setActiveHospital, activeWard, setActiveWard, notifications, supportRequests } = useStore();
   const usableWorkspaces = org.memberships.filter((m) => m.hospital_status === "active");
   const activeWorkspace = usableWorkspaces.find((m) => m.hospital_id === org.activeHospitalId);
@@ -229,7 +231,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
               isCollapsed ? "justify-center px-2" : "justify-between px-3.5"
             )}
           >
-            <Link to="/" className="flex items-center min-w-0" title="NurseCare Monitor">
+            <Link to="/" className="flex items-center min-w-0" title={ui("NurseCare Monitor")}>
               <WeCareLogo size={isCollapsed ? "sm" : "md"} variant="pine" compact={isCollapsed} withSubtitle={!isCollapsed} />
             </Link>
 
@@ -244,7 +246,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
                 </button>
                 <button
                   onClick={toggleCollapse}
-                  title="Collapse sidebar"
+                  title={ui("Collapse sidebar")}
                   className="rounded-md p-1 text-[var(--lg-muted)] hover:bg-[var(--lg-tealbg)] hover:text-[var(--lg-ink)] transition-colors"
                 >
                   <PanelLeftClose className="h-3.5 w-3.5" />
@@ -254,7 +256,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
 
             {/* Mobile close */}
             <button
-              aria-label="Close navigation"
+              aria-label={ui("Close navigation")}
               onClick={() => setMobileOpen(false)}
               className="rounded-md p-1 text-[var(--lg-muted)] hover:bg-[var(--lg-tealbg)] hover:text-[var(--lg-ink)] md:hidden"
             >
@@ -267,7 +269,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
             <div className="px-2 my-2 hidden md:flex justify-center">
               <button
                 onClick={toggleCollapse}
-                title="Expand sidebar"
+                title={ui("Expand sidebar")}
                 className="grid h-7 w-7 place-items-center rounded-md bg-[var(--lg-tealbg)] text-[var(--lg-teal)] hover:bg-[var(--lg-tealbg)] transition-colors"
               >
                 <PanelLeftOpen className="h-3.5 w-3.5" />
@@ -282,12 +284,12 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
                 {!isCollapsed ? (
                   sec.collapsible ? (
                     <button type="button" onClick={toggleAdvanced} aria-expanded={advancedOpen || inAdvanced} className="flex w-full items-center justify-between px-2.5 pb-1 text-[10px] font-bold tracking-wider text-[var(--lg-faint)] uppercase hover:text-[var(--lg-teal)]">
-                      <span>{sec.title}</span>
+                      <span>{ui(sec.title)}</span>
                       <ChevronRight className={cn("h-3 w-3 transition-transform", (advancedOpen || inAdvanced) && "rotate-90")} />
                     </button>
                   ) : (
                   <div className="px-2.5 pb-1 text-[10px] font-bold tracking-wider text-[var(--lg-faint)] uppercase truncate">
-                    {sec.title}
+                    {ui(sec.title)}
                   </div>
                   )
                 ) : (
@@ -305,7 +307,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
                       <Link
                         key={item.to}
                         to={item.to}
-                        title={isCollapsed ? item.label : undefined}
+                        title={isCollapsed ? ui(item.label) : undefined}
                         onClick={() => setMobileOpen(false)}
                         className={cn(
                           "group relative flex items-center rounded-lg text-xs font-medium transition-colors",
@@ -324,7 +326,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
                               isActive ? "text-[var(--lg-teal)]" : "text-[var(--lg-faint)] group-hover:text-[var(--lg-teal)]"
                             )}
                           />
-                          {!isCollapsed && <span className="truncate">{item.label}</span>}
+                          {!isCollapsed && <span className="truncate">{ui(item.label)}</span>}
                         </div>
                         {!isCollapsed && item.badge !== undefined && (
                           <span
@@ -356,12 +358,12 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
             <div className="mx-3 my-2 flex items-center gap-2 rounded-lg bg-[var(--lg-page)] px-2.5 py-1.5 text-xs border border-[var(--lg-line)]">
               <span className="h-1.5 w-1.5 rounded-full bg-[var(--lg-teal)] shrink-0" />
               <div className="leading-tight min-w-0">
-                <span className="block text-[11px] font-semibold text-[var(--lg-ink)] truncate">Human-led care</span>
-                <span className="block text-[10px] text-[var(--lg-muted)] truncate">AI estimates, human judgment</span>
+                <span className="block text-[11px] font-semibold text-[var(--lg-ink)] truncate">{ui("Human-led care")}</span>
+                <span className="block text-[10px] text-[var(--lg-muted)] truncate">{ui("AI estimates, human judgment")}</span>
               </div>
             </div>
           ) : (
-            <div className="my-2 flex justify-center" title="Human-led care: AI estimates, human judgment">
+            <div className="my-2 flex justify-center" title={ui("Human-led care: AI estimates, human judgment")}>
               <span className="h-1.5 w-1.5 rounded-full bg-[var(--lg-teal)]" />
             </div>
           )}
@@ -378,9 +380,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
                     <p className="truncate text-xs font-semibold text-[var(--lg-ink)]">
                       {user?.full_name || "Dr. Anika Rahman"}
                     </p>
-                    <span className="text-[10px] text-[var(--lg-muted)] block truncate">
-                      Clinical Supervisor
-                    </span>
+                    <span className="text-[10px] text-[var(--lg-muted)] block truncate">{ui(" Clinical Supervisor ")}</span>
                   </div>
                 )}
               </div>
@@ -389,7 +389,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
                   await logout();
                   navigate({ to: "/landing" });
                 }}
-                title="Sign out"
+                title={ui("Sign out")}
                 className="rounded-md p-1 text-[var(--lg-muted)] transition-colors hover:bg-[var(--lg-tealbg)] hover:text-[var(--lg-bad)]"
               >
                 <LogOut className="h-3.5 w-3.5" />
@@ -402,7 +402,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
         {!isCollapsed && (
           <div
             onMouseDown={() => setIsResizing(true)}
-            title="Drag to resize sidebar width"
+            title={ui("Drag to resize sidebar width")}
             className="hidden md:block absolute top-0 right-0 w-1 h-full cursor-col-resize hover:bg-[var(--lg-teal)]/40 transition-colors"
           />
         )}
@@ -415,7 +415,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
           {/* Left: Mobile trigger, Sidebar Toggle & Breadcrumb */}
           <div className="flex items-center gap-3">
             <button
-              aria-label="Open navigation"
+              aria-label={ui("Open navigation")}
               onClick={() => setMobileOpen(true)}
               className="rounded-md p-1.5 text-[var(--lg-muted)] hover:bg-[var(--lg-tealbg)] md:hidden"
             >
@@ -424,7 +424,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
 
             <button
               onClick={toggleCollapse}
-              title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              title={isCollapsed ? ui("Expand sidebar") : ui("Collapse sidebar")}
               className="hidden md:inline-flex items-center gap-1.5 rounded-md border border-[var(--lg-line)] bg-[var(--lg-surface)] px-2 py-1 text-xs font-medium text-[var(--lg-muted)] hover:text-[var(--lg-ink)] hover:border-[var(--lg-teal)] transition-colors"
             >
               <PanelLeft className="h-3.5 w-3.5 text-[var(--lg-teal)]" />
@@ -435,26 +435,25 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
 
             <span className="md:hidden"><WeCareLogo compact /></span>
             <div className="flex items-center gap-1.5 text-xs text-[var(--lg-muted)]">
-              <span className="brand-breadcrumb">NurseCare Monitor</span>
+              <span className="brand-breadcrumb">{ui("NurseCare Monitor")}</span>
               <span className="text-[var(--lg-faint)]">/</span>
-              <strong className="text-[var(--lg-ink)] font-semibold">{title}</strong>
+              <strong className="text-[var(--lg-ink)] font-semibold">{ui(title)}</strong>
             </div>
           </div>
 
           {/* Center: Ward Selector */}
           <div className="hidden sm:flex items-center gap-1.5 rounded-md border border-[var(--lg-line)] bg-[var(--lg-surface)] px-2.5 py-1 text-xs text-[var(--lg-muted)]">
             <Building2 className="h-3.5 w-3.5 text-[var(--lg-teal)]" />
-            <span className="text-[var(--lg-muted)]">Ward:</span>
+            <span className="text-[var(--lg-muted)]">{ui("Ward:")}</span>
             <select
               value={activeWard}
               onChange={(e) => setActiveWard(e.target.value)}
               className="bg-transparent font-medium text-[var(--lg-ink)] outline-hidden cursor-pointer text-xs"
             >
-              <option value="all">All Wards</option>
+              <option value="all">{ui("All Wards")}</option>
               {WARDS.map((w) => (
                 <option key={w} value={w}>
-                  {w} Ward
-                </option>
+                  {w}{ui(" Ward ")}</option>
               ))}
             </select>
           </div>
@@ -464,7 +463,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
             <Link
               to="/notifications"
               className="relative rounded-md border border-[var(--lg-line)] p-1.5 text-[var(--lg-muted)] hover:bg-[var(--lg-tealbg)] hover:text-[var(--lg-ink)] transition-colors"
-              title="Notifications"
+              title={ui("Notifications")}
             >
               <Bell className="h-3.5 w-3.5" />
               {unreadNotifs > 0 && (
@@ -485,7 +484,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
               <span className="h-2 w-2 rounded-full bg-[var(--lg-teal)]" />
               {!isDemoMode && usableWorkspaces.length > 1 ? (
                 <select
-                  aria-label="Hospital workspace"
+                  aria-label={ui("Hospital workspace")}
                   className="text-xs font-medium text-[var(--lg-ink)] bg-transparent border border-[var(--lg-line)] rounded-md px-1 py-0.5"
                   value={org.activeHospitalId ?? ""}
                   onChange={(e) => setActiveHospital(e.target.value)}
@@ -571,12 +570,13 @@ const STATUS_CONFIG: Record<
 };
 
 export function StressBadge({ level, stale }: { level?: StressLevel | undefined; stale?: boolean }) {
+  const ui = useUiText();
   const t = useT();
   if (!level) {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--lg-tealbg)] px-2 py-0.5 text-xs font-medium text-[var(--lg-muted)]">
         <span className="h-1.5 w-1.5 rounded-full bg-[var(--lg-muted)]" />
-        {t("stress.none") || "Unknown"}
+        {t("stress.none") || ui("Unknown")}
       </span>
     );
   }
@@ -592,7 +592,7 @@ export function StressBadge({ level, stale }: { level?: StressLevel | undefined;
       )}
     >
       <span className={cn("h-1.5 w-1.5 rounded-full shrink-0", s.dotCls)} />
-      <span>{t(s.labelKey) || s.label}</span>
+      <span>{t(s.labelKey) || ui(s.label)}</span>
       {stale && (
         <span className="ml-0.5 rounded-sm border border-dashed border-current/30 px-1 py-0 text-[9px] uppercase opacity-75">
           {t("stress.stale") || "stale"}

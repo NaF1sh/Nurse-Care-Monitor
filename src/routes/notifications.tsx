@@ -1,3 +1,4 @@
+import { useUiText } from "@/lib/i18n";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   Bell,
@@ -45,6 +46,7 @@ export const Route = createFileRoute("/notifications")({
 });
 
 function NotificationsPage() {
+  const ui = useUiText();
   const { notifications, addNotification, updateNotificationStatus, isDemoMode, org } = useStore();
   const sendToPhones = useServerFn(sendNurseNotifications);
   const [sending, setSending] = useState(false);
@@ -145,9 +147,7 @@ function NotificationsPage() {
                 <Send className="h-4 w-4" />
               </div>
               <div>
-                <CardTitle className="text-base font-extrabold text-[#08242d]">
-                  Compose Targeted Notification
-                </CardTitle>
+                <CardTitle className="text-base font-extrabold text-[#08242d]">{ui(" Compose Targeted Notification ")}</CardTitle>
                 <p className="text-xs text-[#64748B]">
                   {liveWorkspace
                     ? "Sends to each nurse's NurseCare mobile app. Only nurses you currently supervise can be messaged."
@@ -156,13 +156,9 @@ function NotificationsPage() {
               </div>
             </div>
             {liveWorkspace ? (
-              <span className="rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-[11px] font-extrabold text-[#166534]">
-                LIVE · SENDS TO MOBILE APP
-              </span>
+              <span className="rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-[11px] font-extrabold text-[#166534]">{ui(" LIVE · SENDS TO MOBILE APP ")}</span>
             ) : (
-              <span className="rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-extrabold text-[#92400E]">
-                DEMO · NO PHONE DELIVERY
-              </span>
+              <span className="rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-extrabold text-[#92400E]">{ui(" DEMO · NO PHONE DELIVERY ")}</span>
             )}
           </div>
 
@@ -170,11 +166,10 @@ function NotificationsPage() {
             {/* Quick Recipient Selector */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-bold text-[#08242d]">
-                  Select Recipients ({selectedRecipients.length})
+                <label className="text-xs font-bold text-[#08242d]">{ui(" Select Recipients (")}{selectedRecipients.length})
                 </label>
                 <div className="flex gap-1 text-[11px] font-bold text-[#005859]">
-                  <span className="text-[#8E9FB8]">Ward Quick-Select:</span>
+                  <span className="text-[#8E9FB8]">{ui("Ward Quick-Select:")}</span>
                   {WARDS.slice(0, 3).map((w) => (
                     <button
                       key={w}
@@ -214,39 +209,39 @@ function NotificationsPage() {
             {/* Category & Priority Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold text-[#08242d] mb-1">Category</label>
+                <label className="block text-xs font-bold text-[#08242d] mb-1">{ui("Category")}</label>
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value as typeof category)}
                   className="w-full h-9 rounded-xl border border-[#D9E0EB] bg-white px-3 text-xs font-semibold text-[#08242d] outline-hidden cursor-pointer"
                 >
-                  <option value="check_in">Private Check-in Request</option>
-                  <option value="assistance">Assistance Request</option>
-                  <option value="break_coverage">Break Coverage Coordination</option>
-                  <option value="supervisor_msg">Direct Supervisor Message</option>
-                  <option value="announcement">General Ward Announcement</option>
+                  <option value="check_in">{ui("Private Check-in Request")}</option>
+                  <option value="assistance">{ui("Assistance Request")}</option>
+                  <option value="break_coverage">{ui("Break Coverage Coordination")}</option>
+                  <option value="supervisor_msg">{ui("Direct Supervisor Message")}</option>
+                  <option value="announcement">{ui("General Ward Announcement")}</option>
                 </select>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-[#08242d] mb-1">Priority</label>
+                <label className="block text-xs font-bold text-[#08242d] mb-1">{ui("Priority")}</label>
                 <select
                   value={priority}
                   onChange={(e) => setPriority(e.target.value as typeof priority)}
                   className="w-full h-9 rounded-xl border border-[#D9E0EB] bg-white px-3 text-xs font-semibold text-[#08242d] outline-hidden cursor-pointer"
                 >
-                  <option value="normal">Normal Priority</option>
-                  <option value="urgent">Urgent Priority (Sound + Haptic)</option>
-                  <option value="critical">Critical Attention Needed</option>
+                  <option value="normal">{ui("Normal Priority")}</option>
+                  <option value="urgent">{ui("Urgent Priority (Sound + Haptic)")}</option>
+                  <option value="critical">{ui("Critical Attention Needed")}</option>
                 </select>
               </div>
             </div>
 
             {/* Subject */}
             <div>
-              <label className="block text-xs font-bold text-[#08242d] mb-1">Subject Header</label>
+              <label className="block text-xs font-bold text-[#08242d] mb-1">{ui("Subject Header")}</label>
               <Input
-                placeholder="e.g. Check-in Request: ICU Ward Support"
+                placeholder={ui("e.g. Check-in Request: ICU Ward Support")}
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
                 className="h-9 text-xs rounded-xl"
@@ -255,12 +250,12 @@ function NotificationsPage() {
 
             {/* Message Body */}
             <div>
-              <label className="block text-xs font-bold text-[#08242d] mb-1">Message</label>
+              <label className="block text-xs font-bold text-[#08242d] mb-1">{ui("Message")}</label>
               <textarea
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 rows={3}
-                placeholder="Write your direct instruction or assistance query…"
+                placeholder={ui("Write your direct instruction or assistance query…")}
                 className="w-full rounded-xl border border-[#D9E0EB] bg-white p-3 text-xs font-medium text-[#08242d] outline-hidden focus:border-[#005859] focus:ring-1 focus:ring-[#005859]"
               />
             </div>
@@ -274,9 +269,7 @@ function NotificationsPage() {
                 onChange={(e) => setRequiresAck(e.target.checked)}
                 className="rounded border-[#D9E0EB] text-[#005859] focus:ring-[#005859]"
               />
-              <label htmlFor="req-ack" className="text-xs font-semibold text-[#08242d] cursor-pointer">
-                Require immediate recipient acknowledgment on mobile screen
-              </label>
+              <label htmlFor="req-ack" className="text-xs font-semibold text-[#08242d] cursor-pointer">{ui(" Require immediate recipient acknowledgment on mobile screen ")}</label>
             </div>
 
             <Button
@@ -284,8 +277,7 @@ function NotificationsPage() {
               disabled={sending}
               className="w-full h-10 rounded-xl bg-[#005859] hover:bg-[#076669] font-extrabold text-xs text-white"
             >
-              <Send className="mr-2 h-4 w-4" />
-              Dispatch Notification ({selectedRecipients.length} Recipient{selectedRecipients.length === 1 ? "" : "s"})
+              <Send className="mr-2 h-4 w-4" />{ui(" Dispatch Notification (")}{selectedRecipients.length}{ui(" Recipient")}{selectedRecipients.length === 1 ? "" : "s"})
             </Button>
           </form>
         </Card>
@@ -295,14 +287,11 @@ function NotificationsPage() {
           <div>
             <div className="flex items-center justify-between pb-3 border-b border-[#E2E7EF]">
               <span className="text-xs font-extrabold text-[#08242d] flex items-center gap-2">
-                <Smartphone className="h-4 w-4 text-[#005859]" /> Mobile Companion Preview
-              </span>
-              <span className="text-[10px] text-[#8E9FB8]">Android 14 • Wearable Paired</span>
+                <Smartphone className="h-4 w-4 text-[#005859]" />{ui(" Mobile Companion Preview ")}</span>
+              <span className="text-[10px] text-[#8E9FB8]">{ui("Android 14 • Wearable Paired")}</span>
             </div>
 
-            <p className="mt-3 text-xs text-[#64748B]">
-              This preview illustrates how the dispatched message renders on a nurse or support staff member's device.
-            </p>
+            <p className="mt-3 text-xs text-[#64748B]">{ui(" This preview illustrates how the dispatched message renders on a nurse or support staff member's device. ")}</p>
 
             {/* Mobile Device Frame */}
             <div className="mt-4 mx-auto w-full max-w-[300px] rounded-3xl border-4 border-[#08242d] bg-[#F4F6FB] p-3.5 shadow-xl">
@@ -311,19 +300,17 @@ function NotificationsPage() {
               {/* Status bar */}
               <div className="flex items-center justify-between px-1 text-[10px] text-[#64748B] mb-2 font-mono">
                 <span>09:41</span>
-                <span>5G • 85%</span>
+                <span>{ui("5G • 85%")}</span>
               </div>
 
               {/* Interactive Push Card */}
               <div className="rounded-2xl border border-[#E2E7EF] bg-white p-3.5 shadow-md">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
-                    <span className="grid h-5 w-5 place-items-center rounded-md bg-[#C9F3DD] text-[10px] font-black text-[#08242d]">
-                      W
-                    </span>
-                    <span className="text-[11px] font-extrabold text-[#08242d]">NurseCare Monitor Hospital</span>
+                    <span className="grid h-5 w-5 place-items-center rounded-md bg-[#C9F3DD] text-[10px] font-black text-[#08242d]">{ui(" W ")}</span>
+                    <span className="text-[11px] font-extrabold text-[#08242d]">{ui("NurseCare Monitor Hospital")}</span>
                   </div>
-                  <span className="text-[9px] text-[#8E9FB8]">now</span>
+                  <span className="text-[9px] text-[#8E9FB8]">{ui("now")}</span>
                 </div>
 
                 <p className="mt-2 text-xs font-extrabold text-[#08242d]">
@@ -338,24 +325,18 @@ function NotificationsPage() {
                     <button
                       type="button"
                       className="flex-1 rounded-lg bg-[#005859] py-1 text-[10px] font-bold text-white shadow-xs"
-                    >
-                      Acknowledge
-                    </button>
+                    >{ui(" Acknowledge ")}</button>
                     <button
                       type="button"
                       className="flex-1 rounded-lg border border-[#E2E7EF] bg-white py-1 text-[10px] font-bold text-[#64748B]"
-                    >
-                      Reply
-                    </button>
+                    >{ui(" Reply ")}</button>
                   </div>
                 )}
               </div>
             </div>
           </div>
 
-          <div className="mt-4 rounded-xl bg-[#EEF2F7] p-3 text-[11px] text-[#64748B] text-center">
-            Staff acknowledgments synchronize immediately with the supervisor dashboard in real-time.
-          </div>
+          <div className="mt-4 rounded-xl bg-[#EEF2F7] p-3 text-[11px] text-[#64748B] text-center">{ui(" Staff acknowledgments synchronize immediately with the supervisor dashboard in real-time. ")}</div>
         </Card>
       </div>
 
@@ -367,12 +348,8 @@ function NotificationsPage() {
       <Card className="rounded-2xl border-[#E2E7EF] shadow-2xs bg-white overflow-hidden">
         <div className="p-5 border-b border-[#E2E7EF] flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <CardTitle className="text-base font-extrabold text-[#08242d]">
-              Notification Dispatch History & Delivery Tracking
-            </CardTitle>
-            <p className="text-xs text-[#64748B]">
-              Real-time audit log of all messages, delivery verifications and mobile acknowledgments.
-            </p>
+            <CardTitle className="text-base font-extrabold text-[#08242d]">{ui(" Notification Dispatch History & Delivery Tracking ")}</CardTitle>
+            <p className="text-xs text-[#64748B]">{ui(" Real-time audit log of all messages, delivery verifications and mobile acknowledgments. ")}</p>
           </div>
 
           <div className="flex items-center gap-2">
@@ -381,11 +358,11 @@ function NotificationsPage() {
               onChange={(e) => setFilterCategory(e.target.value)}
               className="h-8 rounded-lg border border-[#D9E0EB] bg-white px-2.5 text-xs font-semibold text-[#08242d]"
             >
-              <option value="all">All Categories</option>
-              <option value="check_in">Check-in</option>
-              <option value="assistance">Assistance</option>
-              <option value="break_coverage">Break Coverage</option>
-              <option value="supervisor_msg">Direct Message</option>
+              <option value="all">{ui("All Categories")}</option>
+              <option value="check_in">{ui("Check-in")}</option>
+              <option value="assistance">{ui("Assistance")}</option>
+              <option value="break_coverage">{ui("Break Coverage")}</option>
+              <option value="supervisor_msg">{ui("Direct Message")}</option>
             </select>
           </div>
         </div>
@@ -393,20 +370,18 @@ function NotificationsPage() {
         <Table>
           <TableHeader>
             <TableRow className="bg-[#F8FAFC]">
-              <TableHead className="text-[11px] font-extrabold uppercase text-[#64748B]">Time</TableHead>
-              <TableHead className="text-[11px] font-extrabold uppercase text-[#64748B]">Category</TableHead>
-              <TableHead className="text-[11px] font-extrabold uppercase text-[#64748B]">Recipients</TableHead>
-              <TableHead className="text-[11px] font-extrabold uppercase text-[#64748B]">Message Content</TableHead>
-              <TableHead className="text-[11px] font-extrabold uppercase text-[#64748B]">Delivery Status</TableHead>
-              <TableHead className="text-right text-[11px] font-extrabold uppercase text-[#64748B]">Actions</TableHead>
+              <TableHead className="text-[11px] font-extrabold uppercase text-[#64748B]">{ui("Time")}</TableHead>
+              <TableHead className="text-[11px] font-extrabold uppercase text-[#64748B]">{ui("Category")}</TableHead>
+              <TableHead className="text-[11px] font-extrabold uppercase text-[#64748B]">{ui("Recipients")}</TableHead>
+              <TableHead className="text-[11px] font-extrabold uppercase text-[#64748B]">{ui("Message Content")}</TableHead>
+              <TableHead className="text-[11px] font-extrabold uppercase text-[#64748B]">{ui("Delivery Status")}</TableHead>
+              <TableHead className="text-right text-[11px] font-extrabold uppercase text-[#64748B]">{ui("Actions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {filteredNotifs.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="py-8 text-center text-xs text-[#64748B]">
-                  No notifications match your filters.
-                </TableCell>
+                <TableCell colSpan={6} className="py-8 text-center text-xs text-[#64748B]">{ui(" No notifications match your filters. ")}</TableCell>
               </TableRow>
             ) : (
               filteredNotifs.map((n) => (
@@ -460,9 +435,7 @@ function NotificationsPage() {
                           toast.success("Marked as acknowledged by recipient!");
                         }}
                         className="h-7 text-[11px] font-bold text-[#16835E] border-[#C9F3DD] hover:bg-[#E1F4E9]"
-                      >
-                        Simulate Ack
-                      </Button>
+                      >{ui(" Simulate Ack ")}</Button>
                     )}
                   </TableCell>
                 </TableRow>
@@ -486,22 +459,22 @@ function replyLabel(n: SentNotification): { text: string; cls: string } {
 
 /** Real replies from nurses' mobile app, refreshed every 15 seconds. Shown only in a live hospital workspace. */
 function RepliesCard({ nurses }: { nurses: { id: string; full_name: string; nurse_code: string }[] }) {
+  const ui = useUiText();
   const sent = useSentNotifications();
   const names = new Map(nurses.map((n) => [n.id, `${n.full_name} (${n.nurse_code})`]));
   return (
     <Card className="rounded-2xl border-[#E2E7EF] p-6 shadow-2xs bg-white">
       <div className="flex items-center justify-between pb-3 border-b border-[#E2E7EF]">
         <span className="text-sm font-extrabold text-[#08242d] flex items-center gap-2">
-          <UserCheck className="h-4 w-4 text-[#005859]" /> Replies from nurses' phones
-        </span>
-        <span className="text-[11px] text-[#8E9FB8]">Updates every 15 seconds</span>
+          <UserCheck className="h-4 w-4 text-[#005859]" />{ui(" Replies from nurses' phones ")}</span>
+        <span className="text-[11px] text-[#8E9FB8]">{ui("Updates every 15 seconds")}</span>
       </div>
       {sent.isError ? (
-        <p className="pt-4 text-sm text-[#991B1B]">Could not load sent messages.</p>
+        <p className="pt-4 text-sm text-[#991B1B]">{ui("Could not load sent messages.")}</p>
       ) : !sent.data ? (
-        <p className="pt-4 text-sm text-[#64748B]">Loading…</p>
+        <p className="pt-4 text-sm text-[#64748B]">{ui("Loading…")}</p>
       ) : sent.data.length === 0 ? (
-        <p className="pt-4 text-sm text-[#64748B]">No messages sent from this hospital yet.</p>
+        <p className="pt-4 text-sm text-[#64748B]">{ui("No messages sent from this hospital yet.")}</p>
       ) : (
         <ul className="divide-y divide-[#E2E7EF]">
           {sent.data.map((n) => {
@@ -510,8 +483,7 @@ function RepliesCard({ nurses }: { nurses: { id: string; full_name: string; nurs
               <li key={n.id} className="flex items-center justify-between gap-3 py-3">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-bold text-[#08242d]">{n.subject}</p>
-                  <p className="text-xs text-[#64748B]">
-                    To {names.get(n.nurse_id) ?? "a nurse"} · {fmtTimeSec(n.created_at)}
+                  <p className="text-xs text-[#64748B]">{ui(" To ")}{names.get(n.nurse_id) ?? "a nurse"} · {fmtTimeSec(n.created_at)}
                   </p>
                 </div>
                 <span className={cn("shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold", label.cls)}>{label.text}</span>

@@ -1,3 +1,4 @@
+import { useUiText } from "@/lib/i18n";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   Bell,
@@ -41,6 +42,7 @@ export const Route = createFileRoute("/settings")({
 });
 
 function SettingsPage() {
+  const ui = useUiText();
   const { user, isDemoMode, enterDemoMode, exitDemoMode } = useStore();
   const [fcmEnabled, setFcmEnabled] = useState(true);
   const [hapticAlerts, setHapticAlerts] = useState(true);
@@ -59,10 +61,8 @@ function SettingsPage() {
   return (
     <div className="space-y-6 max-w-4xl">
       <div>
-        <h2 className="text-xl font-extrabold text-[#08242d] tracking-tight">Workspace & System Settings</h2>
-        <p className="text-xs text-[#64748B]">
-          Supervisor identity, companion notification bridge, privacy retention and demonstration controls.
-        </p>
+        <h2 className="text-xl font-extrabold text-[#08242d] tracking-tight">{ui("Workspace & System Settings")}</h2>
+        <p className="text-xs text-[#64748B]">{ui(" Supervisor identity, companion notification bridge, privacy retention and demonstration controls. ")}</p>
       </div>
 
       {/* Demonstration Controls Card */}
@@ -73,10 +73,8 @@ function SettingsPage() {
               <Sparkles className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="text-sm font-extrabold text-[#08242d]">Competition Demonstration Mode</h3>
-              <p className="text-xs text-[#64748B] mt-0.5 leading-relaxed">
-                Pre-configured for the International AI Builders Congress evaluation. Enables seamless walkthrough of the 11-step support workflow, simulated wearable streams and instant companion notification previews without altering production records.
-              </p>
+              <h3 className="text-sm font-extrabold text-[#08242d]">{ui("Competition Demonstration Mode")}</h3>
+              <p className="text-xs text-[#64748B] mt-0.5 leading-relaxed">{ui(" Pre-configured for the International AI Builders Congress evaluation. Enables seamless walkthrough of the 11-step support workflow, simulated wearable streams and instant companion notification previews without altering production records. ")}</p>
             </div>
           </div>
 
@@ -85,8 +83,7 @@ function SettingsPage() {
               onClick={handleResetDemo}
               className="h-8 rounded-xl bg-[#16835E] hover:bg-[#136c4d] text-xs font-bold text-white shadow-xs"
             >
-              <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Reset Demo Session
-            </Button>
+              <RotateCcw className="mr-1.5 h-3.5 w-3.5" />{ui(" Reset Demo Session ")}</Button>
           </div>
         </div>
       </Card>
@@ -95,13 +92,13 @@ function SettingsPage() {
       <Card className="rounded-2xl border-[#E2E7EF] p-6 shadow-2xs bg-white">
         <div className="flex items-center gap-2 pb-4 border-b border-[#E2E7EF]">
           <User className="h-4 w-4 text-[#005859]" />
-          <CardTitle className="text-base font-extrabold text-[#08242d]">Supervisor Profile</CardTitle>
+          <CardTitle className="text-base font-extrabold text-[#08242d]">{ui("Supervisor Profile")}</CardTitle>
         </div>
 
         <form onSubmit={handleSavePreferences} className="mt-4 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold text-[#08242d] mb-1">Full Name</label>
+              <label className="block text-xs font-bold text-[#08242d] mb-1">{ui("Full Name")}</label>
               <Input
                 defaultValue={user?.full_name || "Dr. Anika Rahman"}
                 disabled={isDemoMode}
@@ -109,7 +106,7 @@ function SettingsPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-[#08242d] mb-1">Email Address</label>
+              <label className="block text-xs font-bold text-[#08242d] mb-1">{ui("Email Address")}</label>
               <Input
                 defaultValue={user?.email || "supervisor@wecare.hospital"}
                 disabled
@@ -117,7 +114,7 @@ function SettingsPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-[#08242d] mb-1">Assigned Role</label>
+              <label className="block text-xs font-bold text-[#08242d] mb-1">{ui("Assigned Role")}</label>
               <Input
                 defaultValue={user?.role === "admin" ? "Lead Supervisor (Admin)" : "Unit Supervisor"}
                 disabled
@@ -125,7 +122,7 @@ function SettingsPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-[#08242d] mb-1">Hospital Organization</label>
+              <label className="block text-xs font-bold text-[#08242d] mb-1">{ui("Hospital Organization")}</label>
               <Input
                 defaultValue="City General Hospital (Central Inpatient Wing)"
                 disabled
@@ -135,8 +132,7 @@ function SettingsPage() {
           </div>
 
           <Button type="submit" className="h-9 rounded-xl bg-[#005859] hover:bg-[#076669] text-xs font-bold text-white">
-            <Save className="mr-1.5 h-3.5 w-3.5" /> Save Changes
-          </Button>
+            <Save className="mr-1.5 h-3.5 w-3.5" />{ui(" Save Changes ")}</Button>
         </form>
       </Card>
 
@@ -144,16 +140,14 @@ function SettingsPage() {
       <Card className="rounded-2xl border-[#E2E7EF] p-6 shadow-2xs bg-white">
         <div className="flex items-center gap-2 pb-4 border-b border-[#E2E7EF]">
           <Bell className="h-4 w-4 text-[#005859]" />
-          <CardTitle className="text-base font-extrabold text-[#08242d]">
-            Companion App & Push Notification Bridge
-          </CardTitle>
+          <CardTitle className="text-base font-extrabold text-[#08242d]">{ui(" Companion App & Push Notification Bridge ")}</CardTitle>
         </div>
 
         <div className="mt-4 space-y-3">
           <div className="flex items-center justify-between py-2 border-b border-[#EEF2F7]">
             <div>
-              <p className="text-xs font-bold text-[#08242d]">Firebase Cloud Messaging (FCM) Dispatch</p>
-              <p className="text-[11px] text-[#64748B]">Preview only: phone delivery is not connected yet</p>
+              <p className="text-xs font-bold text-[#08242d]">{ui("Firebase Cloud Messaging (FCM) Dispatch")}</p>
+              <p className="text-[11px] text-[#64748B]">{ui("Preview only: phone delivery is not connected yet")}</p>
             </div>
             <input
               type="checkbox"
@@ -165,8 +159,8 @@ function SettingsPage() {
 
           <div className="flex items-center justify-between py-2 border-b border-[#EEF2F7]">
             <div>
-              <p className="text-xs font-bold text-[#08242d]">High-Priority Haptic Vibration</p>
-              <p className="text-[11px] text-[#64748B]">Trigger wearable wrist vibration on urgent relief requests</p>
+              <p className="text-xs font-bold text-[#08242d]">{ui("High-Priority Haptic Vibration")}</p>
+              <p className="text-[11px] text-[#64748B]">{ui("Trigger wearable wrist vibration on urgent relief requests")}</p>
             </div>
             <input
               type="checkbox"
@@ -182,21 +176,16 @@ function SettingsPage() {
       <Card className="rounded-2xl border-[#E2E7EF] p-6 shadow-2xs bg-white">
         <div className="flex items-center gap-2 pb-4 border-b border-[#E2E7EF]">
           <ShieldCheck className="h-4 w-4 text-[#16835E]" />
-          <CardTitle className="text-base font-extrabold text-[#08242d]">
-            Privacy, Consent & Data Governance
-          </CardTitle>
+          <CardTitle className="text-base font-extrabold text-[#08242d]">{ui(" Privacy, Consent & Data Governance ")}</CardTitle>
         </div>
 
         <div className="mt-4 space-y-3 text-xs leading-relaxed text-[#64748B]">
           <p>
-            • <strong>Voluntary Participation:</strong> Physiological sensor monitoring requires explicit written consent from nursing staff. Nurses may pause or revoke participation at any time without punitive consequences.
-          </p>
+            • <strong>{ui("Voluntary Participation:")}</strong>{ui(" Physiological sensor monitoring requires explicit written consent from nursing staff. Nurses may pause or revoke participation at any time without punitive consequences. ")}</p>
           <p>
-            • <strong>Non-Diagnostic Designation:</strong> NurseCare Monitor is a supportive workforce coordination aid, not a diagnostic medical device. It does not determine clinical competence or clinical staffing ratios automatically.
-          </p>
+            • <strong>{ui("Non-Diagnostic Designation:")}</strong>{ui(" NurseCare Monitor is a supportive workforce coordination aid, not a diagnostic medical device. It does not determine clinical competence or clinical staffing ratios automatically. ")}</p>
           <p>
-            • <strong>Rolling Retention:</strong> High-frequency physiological signals are retained for {retentionDays} days before automatic purge, in compliance with healthcare data protection standards.
-          </p>
+            • <strong>{ui("Rolling Retention:")}</strong>{ui(" High-frequency physiological signals are retained for ")}{retentionDays}{ui(" days before automatic purge, in compliance with healthcare data protection standards. ")}</p>
         </div>
       </Card>
     </div>

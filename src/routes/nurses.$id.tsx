@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ActionForm } from "@/components/action-form";
+import { SimulatedBandPanel } from "@/components/simulated-band-panel";
 import { useNurseActions, useNurseDetail, useProfileNames } from "@/lib/queries";
 import { calibrationLabel, useModelHealth } from "@/lib/model-health";
 import { fmtTime, fmtTimeSec, isStale, useStore, type ActionType } from "@/lib/store";
@@ -397,6 +398,8 @@ function NurseDetails() {
           </div>
         </Card>
       </div>
+
+      <SimulatedBandPanel nurseId={nurse.id} />
 
       {/* Manual Action Recording & Historical Audit Log */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[22rem_1fr] items-start">

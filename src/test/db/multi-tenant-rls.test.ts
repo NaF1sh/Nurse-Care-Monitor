@@ -98,6 +98,8 @@ beforeAll(async () => {
   await db.exec(sql("drizzle/migrations/0002_nurse_notifications.sql"));
   await db.exec(sql("supabase/tests/multi-tenant-fixtures.sql"));
   await db.exec(sql("drizzle/migrations/0008_support_interventions.sql"));
+  await db.exec(sql("drizzle/migrations/0003_demo_band_simulation.sql"));
+  await db.exec(sql("drizzle/migrations/0009_test_hospital_simulation.sql"));
 }, 120_000);
 afterAll(async () => {
   await db?.close();
@@ -887,5 +889,46 @@ describe("approved support interventions", () => {
       await fails(q, approve(N(4), `'${P(999)}'`), /stale, superseded or unavailable/);
       expect(await q(`SELECT count(*)::int c FROM manual_actions WHERE intervention_request_id = '${requestId}'`)).toEqual([{ c: 0 }]);
     });
+  });
+});
+
+describe("25 simulated bands only in test hospitals", () => {
+  const SANDBOX_A = `UPDATE public.hospitals SET is_simulation_sandbox = true WHERE id = '${H.A}';`;
+  const link = (nurse: string, code = "N-001") => `SELECT set_simulated_band_link('${nurse}', '${code}')`;
+
+  it("real hospitals cannot receive simulated bands, and tenants cannot mark themselves as test", async () => {
+    await expect(as(USER.aIcuSup, (q) => q(link(N(4))))).rejects.toThrow(/Not allowed/);
+    await expect(
+      as("service", (q) => q(`INSERT INTO simulated_band_links (hospital_id, band_code, nurse_id, created_by) VALUES ('${H.A}', 'N-001', '${N(4)}', '${U(2)}')`)),
+    ).rejects.toThrow(/only allowed in a test hospital/);
+    await expect(
+      as(USER.aAdmin, (q) => q(`UPDATE public.hospitals SET is_simulation_sandbox = true WHERE id = '${H.A}'`)),
+    ).rejects.toThrow(/permission denied/);
+    expect(await as(USER.aIcuSup, (q) => q(`SELECT hospital_simulation_enabled('${H.A}') AS on`))).toEqual([{ on: false }]);
+  });
+
+  it("supervisors link their own consented test nurses; other hospitals and roles see nothing", async () => {
+    await as(USER.aIcuSup, async (q, switchTo) => {
+      expect(await q(`SELECT hospital_simulation_enabled('${H.A}') AS on`)).toEqual([{ on: true }]);
+      await q(link(N(4)));
+      expect(ids(await q("SELECT nurse_id FROM simulated_band_links"), "nurse_id")).toEqual([N(4)]);
+      expect((await q(`SELECT band_code, nurse_id FROM simulated_band_roster('${H.A}')`))).toEqual([{ band_code: "N-001", nurse_id: N(4) }]);
+      await switchTo(USER.aNurse1); // the nurse herself
+      expect(await q("SELECT band_code FROM simulated_band_links")).toEqual([{ band_code: "N-001" }]);
+      await switchTo(USER.bAdmin);
+      expect(await q("SELECT * FROM simulated_band_links")).toEqual([]);
+      expect(await q(`SELECT * FROM simulated_band_roster('${H.A}')`)).toEqual([]);
+      expect(await q(`SELECT hospital_simulation_enabled('${H.A}') AS on`)).toEqual([{ on: false }]);
+      await switchTo(USER.aIcuSup);
+      await q(`SELECT set_simulated_band_link('${N(4)}', NULL)`);
+      expect(await q("SELECT * FROM simulated_band_links")).toEqual([]);
+    }, SANDBOX_A);
+    for (const actor of [USER.aNurse1, USER.bAdmin, USER.aErSup]) {
+      await expect(as(actor, (q) => q(link(N(4))), SANDBOX_A)).rejects.toThrow(/Not allowed/);
+    }
+    await expect(as("anon", (q) => q(link(N(4))), SANDBOX_A)).rejects.toThrow(/permission denied/);
+    await expect(
+      as(USER.aIcuSup, (q) => q(`INSERT INTO simulated_band_links (hospital_id, band_code, nurse_id) VALUES ('${H.A}', 'N-002', '${N(4)}')`), SANDBOX_A),
+    ).rejects.toThrow(/permission denied/);
   });
 });

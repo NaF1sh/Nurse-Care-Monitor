@@ -1,6 +1,6 @@
 import { createMiddleware } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { isDemoSubjectId } from "./simulation";
 
@@ -37,7 +37,7 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
  */
 export const optionalSupabaseAuth = createMiddleware({ type: "function" }).server(async ({ next }) => {
   const authHeader = getRequest()?.headers?.get("authorization") ?? null;
-  if (!authHeader) return next({ context: { userId: null as string | null } });
+  if (!authHeader) return next({ context: { userId: null as string | null, supabase: null as SupabaseClient<Database> | null } });
 
   if (!authHeader.startsWith("Bearer ")) throw new Error("Unauthorized: Only Bearer tokens are supported");
   const token = authHeader.slice("Bearer ".length);
@@ -54,5 +54,6 @@ export const optionalSupabaseAuth = createMiddleware({ type: "function" }).serve
   });
   const { data, error } = await supabase.auth.getClaims(token);
   if (error || !data?.claims?.sub) throw new Error("Unauthorized: Invalid token");
-  return next({ context: { userId: data.claims.sub as string | null } });
+  // The caller's own RLS-enforced client, for server functions that read tenant data as that user.
+  return next({ context: { userId: data.claims.sub as string | null, supabase: supabase as SupabaseClient<Database> | null } });
 });

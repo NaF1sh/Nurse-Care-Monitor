@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-vi.mock("@tanstack/react-start", () => ({
-  createServerFn: () => ({ inputValidator: () => ({ handler: (handler: unknown) => handler }) }),
-}));
+vi.mock("@tanstack/react-start", () => {
+  const chain = { inputValidator: () => ({ handler: (handler: unknown) => handler }) };
+  return { createServerFn: () => ({ ...chain, middleware: () => chain }) };
+});
+vi.mock("@/lib/optional-auth", () => ({ optionalSupabaseAuth: {} }));
 import { askNurseCare, type ChatReply } from "@/lib/assistant.functions";
 const ask = askNurseCare as unknown as (input: {
   data: { messages: { role: "user"; text: string }[] };

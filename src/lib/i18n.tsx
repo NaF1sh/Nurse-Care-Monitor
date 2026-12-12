@@ -2,6 +2,7 @@ import type React from "react";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { Languages } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { uiBangla } from "@/lib/ui-copy";
 
 export type Lang = "en" | "bn";
 
@@ -562,6 +563,11 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   // Read the saved choice after hydration to avoid an SSR/client mismatch.
   useEffect(() => {
     setLangState(initialLang());
+    const sync = (event: StorageEvent) => {
+      if (event.key === STORAGE_KEY || event.key === null) setLangState(initialLang());
+    };
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
   }, []);
 
   const setLang = (next: Lang) => {
@@ -592,6 +598,18 @@ export function useLanguage() {
 
 export function useT(): TFn {
   return useLanguage().t;
+}
+
+/** Translate fixed UI copy, preserving surrounding spaces and variable values. */
+export function useUiText() {
+  const { lang } = useLanguage();
+  return (text: string, vars?: Record<string, string | number>): string => {
+    let value = lang === "bn"
+      ? text.replace(/\S(?:[\s\S]*\S)?/, (copy) => uiBangla[copy] ?? copy)
+      : text;
+    if (vars) value = value.replace(/\{(\w+)\}/g, (match, key: string) => String(vars[key] ?? match));
+    return value;
+  };
 }
 
 /** English label of a prediction-clock phase state, translated when Bangla is active. */
