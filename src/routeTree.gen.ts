@@ -21,6 +21,7 @@ import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as FeedRouteImport } from './routes/feed'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
 import { Route as LandingRouteImport } from './routes/landing'
+import { Route as McpRouteImport } from './routes/mcp'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as PredictionsRouteImport } from './routes/predictions'
 import { Route as ReportsRouteImport } from './routes/reports'
@@ -34,6 +35,7 @@ import { Route as WardsRouteImport } from './routes/wards'
 import { Route as ApiDemoBandTickRouteImport } from './routes/api/demo-band-tick'
 import { Route as NursesIndexRouteImport } from './routes/nurses.index'
 import { Route as NursesIdRouteImport } from './routes/nurses.$id'
+import { Route as ApiMcpServerRouteImport } from './routes/api/mcp.$server'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -93,6 +95,11 @@ const HowItWorksRoute = HowItWorksRouteImport.update({
 const LandingRoute = LandingRouteImport.update({
   id: '/landing',
   path: '/landing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const McpRoute = McpRouteImport.update({
+  id: '/mcp',
+  path: '/mcp',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NotificationsRoute = NotificationsRouteImport.update({
@@ -160,6 +167,11 @@ const NursesIdRoute = NursesIdRouteImport.update({
   path: '/nurses/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMcpServerRoute = ApiMcpServerRouteImport.update({
+  id: '/api/mcp/$server',
+  path: '/api/mcp/$server',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -174,6 +186,7 @@ export interface FileRoutesByFullPath {
   '/feed': typeof FeedRoute
   '/how-it-works': typeof HowItWorksRoute
   '/landing': typeof LandingRoute
+  '/mcp': typeof McpRoute
   '/notifications': typeof NotificationsRoute
   '/predictions': typeof PredictionsRoute
   '/reports': typeof ReportsRoute
@@ -187,6 +200,7 @@ export interface FileRoutesByFullPath {
   '/api/demo-band-tick': typeof ApiDemoBandTickRoute
   '/nurses/$id': typeof NursesIdRoute
   '/nurses/': typeof NursesIndexRoute
+  '/api/mcp/$server': typeof ApiMcpServerRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -201,6 +215,7 @@ export interface FileRoutesByTo {
   '/feed': typeof FeedRoute
   '/how-it-works': typeof HowItWorksRoute
   '/landing': typeof LandingRoute
+  '/mcp': typeof McpRoute
   '/notifications': typeof NotificationsRoute
   '/predictions': typeof PredictionsRoute
   '/reports': typeof ReportsRoute
@@ -214,6 +229,7 @@ export interface FileRoutesByTo {
   '/api/demo-band-tick': typeof ApiDemoBandTickRoute
   '/nurses/$id': typeof NursesIdRoute
   '/nurses': typeof NursesIndexRoute
+  '/api/mcp/$server': typeof ApiMcpServerRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -229,6 +245,7 @@ export interface FileRoutesById {
   '/feed': typeof FeedRoute
   '/how-it-works': typeof HowItWorksRoute
   '/landing': typeof LandingRoute
+  '/mcp': typeof McpRoute
   '/notifications': typeof NotificationsRoute
   '/predictions': typeof PredictionsRoute
   '/reports': typeof ReportsRoute
@@ -242,6 +259,7 @@ export interface FileRoutesById {
   '/api/demo-band-tick': typeof ApiDemoBandTickRoute
   '/nurses/$id': typeof NursesIdRoute
   '/nurses/': typeof NursesIndexRoute
+  '/api/mcp/$server': typeof ApiMcpServerRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -258,6 +276,7 @@ export interface FileRouteTypes {
     | '/feed'
     | '/how-it-works'
     | '/landing'
+    | '/mcp'
     | '/notifications'
     | '/predictions'
     | '/reports'
@@ -271,6 +290,7 @@ export interface FileRouteTypes {
     | '/api/demo-band-tick'
     | '/nurses/$id'
     | '/nurses/'
+    | '/api/mcp/$server'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -285,6 +305,7 @@ export interface FileRouteTypes {
     | '/feed'
     | '/how-it-works'
     | '/landing'
+    | '/mcp'
     | '/notifications'
     | '/predictions'
     | '/reports'
@@ -298,6 +319,7 @@ export interface FileRouteTypes {
     | '/api/demo-band-tick'
     | '/nurses/$id'
     | '/nurses'
+    | '/api/mcp/$server'
   id:
     | '__root__'
     | '/'
@@ -312,6 +334,7 @@ export interface FileRouteTypes {
     | '/feed'
     | '/how-it-works'
     | '/landing'
+    | '/mcp'
     | '/notifications'
     | '/predictions'
     | '/reports'
@@ -325,6 +348,7 @@ export interface FileRouteTypes {
     | '/api/demo-band-tick'
     | '/nurses/$id'
     | '/nurses/'
+    | '/api/mcp/$server'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -340,6 +364,7 @@ export interface RootRouteChildren {
   FeedRoute: typeof FeedRoute
   HowItWorksRoute: typeof HowItWorksRoute
   LandingRoute: typeof LandingRoute
+  McpRoute: typeof McpRoute
   NotificationsRoute: typeof NotificationsRoute
   PredictionsRoute: typeof PredictionsRoute
   ReportsRoute: typeof ReportsRoute
@@ -353,6 +378,7 @@ export interface RootRouteChildren {
   ApiDemoBandTickRoute: typeof ApiDemoBandTickRoute
   NursesIdRoute: typeof NursesIdRoute
   NursesIndexRoute: typeof NursesIndexRoute
+  ApiMcpServerRoute: typeof ApiMcpServerRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -439,6 +465,13 @@ declare module '@tanstack/react-router' {
       path: '/landing'
       fullPath: '/landing'
       preLoaderRoute: typeof LandingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mcp': {
+      id: '/mcp'
+      path: '/mcp'
+      fullPath: '/mcp'
+      preLoaderRoute: typeof McpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/notifications': {
@@ -532,6 +565,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NursesIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/mcp/$server': {
+      id: '/api/mcp/$server'
+      path: '/api/mcp/$server'
+      fullPath: '/api/mcp/$server'
+      preLoaderRoute: typeof ApiMcpServerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -548,6 +588,7 @@ const rootRouteChildren: RootRouteChildren = {
   FeedRoute: FeedRoute,
   HowItWorksRoute: HowItWorksRoute,
   LandingRoute: LandingRoute,
+  McpRoute: McpRoute,
   NotificationsRoute: NotificationsRoute,
   PredictionsRoute: PredictionsRoute,
   ReportsRoute: ReportsRoute,
@@ -561,6 +602,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiDemoBandTickRoute: ApiDemoBandTickRoute,
   NursesIdRoute: NursesIdRoute,
   NursesIndexRoute: NursesIndexRoute,
+  ApiMcpServerRoute: ApiMcpServerRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

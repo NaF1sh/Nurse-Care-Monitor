@@ -377,3 +377,72 @@ model was not called except through `health`.
    open MCP Inspector with `mcp/inspector.config.json` for a screenshot.
 6. **Avoid these claims:** clinical accuracy, "detects stress", or "real nurses". Say instead:
    experimental model on simulated readings, diagnostics included.
+
+## 10. Website MCP Playground (`/mcp`) and Streamable HTTP gateway
+
+Judges can discover and run all five servers and twenty tools from the website, with no Claude Code, Inspector, terminal or AI subscription.
+
+### Architecture
+
+```
+Browser /mcp page ── official SDK Client + StreamableHTTPClientTransport
+        │  POST /api/mcp/<server-id>   (JSON-RPC: initialize, tools/list, tools/call)
+        ▼
+src/routes/api/mcp.$server.ts ─► mcp/lib/http-gateway.ts  (policy, limits, timeout)
+        │  fresh McpServer from mcp/catalog.ts per request (same factories as stdio)
+        ▼
+WebStandardStreamableHTTPServerTransport (stateless, JSON responses) ─► the existing tool handlers
+```
+
+- **Why HTTP:** the site builds with nitro for serverless hosting (Vercel). Serverless functions cannot keep stdio subprocesses, so the gateway serves the same servers over MCP Streamable HTTP. The stdio entry points, `.mcp.json` and Inspector configs are unchanged.
+- **Genuine calls:** every server card, tool list and run on the page is a real MCP JSON-RPC exchange. Nothing is mocked or cached (`Cache-Control: no-store`).
+- **No duplicated logic:** the gateway only wraps `SERVERS[i].create(cfg)`.
+
+### Public-gateway policy (enforced before a server sees the request)
+
+| Control | Behaviour |
+|---|---|
+| Methods | Only `initialize`, `notifications/initialized`, `ping`, `tools/list` and `tools/call`. Anything else returns 400 (-32601). Batches return 400. GET and DELETE return 405. |
+| Credentials | Any `Authorization` header returns 401. The server's `NURSECARE_ACCESS_TOKEN` is always dropped, so hospital-scoped tools return `auth_required` and only fictional demo data and the handbook are readable. |
+| Input | Content-Type must be JSON (415). Body at most 32 KB (413). The tool name must match `^[a-z_]{1,64}$` and `arguments` must be an object (400). Each tool's own zod schema then validates the values. |
+| Rate limit | 20 tool calls and 120 requests per minute per client IP; beyond that, 429 with `Retry-After`. Best effort: counted per function instance. |
+| Timeout | 25 s per request, then 504. Every tool is read-only, so an abandoned call changes nothing. |
+| Secrets | `GEMINI_API_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are read only on the server. Tool output passes through `redact()`. A test asserts that no key, token or host appears in responses. |
+
+### Tools that need credentials
+
+| Tool | Requirement | Through the public gateway |
+|---|---|---|
+| `search_handbook`, `get_retrieval_details` | `GEMINI_API_KEY` and `SUPABASE_SERVICE_ROLE_KEY` set as server environment variables | Works where the deployment has them. Otherwise it returns the genuine `retrieval_not_configured` error (as on the local dev server). |
+| `get_notification_statistics` | A signed-in hospital member (row-level security) | Always returns `auth_required` by design. Use the stdio server with `NURSECARE_ACCESS_TOKEN` for an authorised run. |
+
+All other 17 tools need no credentials.
+
+### Verification
+
+- **Gateway tests** (`src/test/mcp/mcp-gateway.test.ts`, 17 tests): the SDK `StreamableHTTPClientTransport` is routed into the real handler against the isolated PGlite database.
+  - All 5 servers initialize and list 4 tools each.
+  - All 20 tools execute: 19 succeed, and `get_notification_statistics` is refused with `auth_required`, with no authenticated database request made.
+  - The model is called only via `health`.
+  - Rejections are covered: unknown server, GET/DELETE, credentials, bad Content-Type/JSON, batches, oversized bodies, disallowed methods, malformed params, unknown tool, schema-invalid arguments, and the rate limit (a second client stays unaffected). Responses contain no secrets.
+- **Browser test** (local dev server, live Supabase demo data and the live model Space):
+  - `/mcp` showed 5 of 5 servers connected and 20 tools discovered.
+  - `get_prediction_diagnostics` ran successfully (about 417 ms).
+  - `search_handbook` showed the genuine `retrieval_not_configured` error, because the local dev server has no Gemini or service-role key.
+  - At a 375 px mobile viewport the page has no horizontal overflow.
+  - The nav link appears under MAIN.
+  - The browser console shows 405s from the SDK's optional GET (SSE) probe; these are expected for the stateless gateway.
+- **Deployed-runtime compatibility:** `npm run build` (nitro) bundles the route, and the dynamic import of the gateway compiles. The deployed Vercel function itself has **not** been exercised, because nothing was deployed. `get_database_health` now reports `repository_migrations: null` where the source tree is not shipped.
+- Full suite: 29 files and 260 tests pass. `tsc` (app and `mcp/`) reports 0 errors. ESLint is clean on all new files.
+
+### Limitations
+
+- The rate limiter is in memory, per function instance. Use Vercel Firewall rules for a hard global limit.
+- RAG tools on the live site depend on the deployment's `GEMINI_API_KEY` and `SUPABASE_SERVICE_ROLE_KEY` environment variables. Each search spends Gemini embedding quota (rate-limited as above).
+- `@modelcontextprotocol/sdk` moved from devDependencies to dependencies, because the website now imports it at runtime.
+
+### Deploying (only with the owner's approval)
+
+1. Merge `feature/mcp-ecosystem` into the deployed branch.
+2. Confirm that Vercel has `GEMINI_API_KEY` and `SUPABASE_SERVICE_ROLE_KEY` set (server-only, never `VITE_`-prefixed).
+3. After the deploy, open `/mcp` and check that it shows 5/5 connected, then run one tool per server.

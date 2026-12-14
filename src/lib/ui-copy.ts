@@ -6,6 +6,7 @@ export const uiBangla: Record<string, string> = {
   "Live feed": "সাম্প্রতিক ঘটনাবলি",
   "Live bands": "সচল ব্যান্ড",
   "Ask NurseCare": "NurseCare-কে জিজ্ঞাসা করুন",
+  "MCP Playground": "MCP প্লেগ্রাউন্ড",
   "Messages": "বার্তা",
   "Reports": "প্রতিবেদন",
   "Nurses": "নার্স তালিকা",

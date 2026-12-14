@@ -35,14 +35,15 @@ const PROTECTED_TABLES = [
   "knowledge_chunks",
 ];
 
-function repoMigrations(): string[] {
+/** Repository migration files, or null where the source tree is not deployed (serverless bundles). */
+function repoMigrations(): string[] | null {
   try {
     const dir = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "drizzle", "migrations");
     return readdirSync(dir)
       .filter((f) => f.endsWith(".sql"))
       .sort();
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -218,7 +219,7 @@ export function createSystemServer(cfg: McpConfig): McpServer {
         ),
         isolation_ok: z.boolean(),
         latest_demo_result_age_seconds: z.number().nullable(),
-        repository_migrations: z.array(z.string()),
+        repository_migrations: z.array(z.string()).nullable(),
         notes: z.array(z.string()),
         checked_at: z.string(),
       },

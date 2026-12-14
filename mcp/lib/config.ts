@@ -48,8 +48,15 @@ function readDotEnv(): Record<string, string> {
  */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env, useDotEnv = true): McpConfig {
   const file = useDotEnv ? readDotEnv() : {};
+  // Public VITE_ values are inlined at build time (import.meta.env), as the website's own server code
+  // reads them; on serverless hosts they are not in process.env and no .env file is shipped.
+  const built: Record<string, string | undefined> = {
+    VITE_SUPABASE_URL: import.meta.env?.["VITE_SUPABASE_URL"] as string | undefined,
+    VITE_SUPABASE_PUBLISHABLE_KEY: import.meta.env?.["VITE_SUPABASE_PUBLISHABLE_KEY"] as
+      string | undefined,
+  };
   const get = (k: string): string | undefined => {
-    const v = env[k] ?? file[k];
+    const v = env[k] ?? file[k] ?? (useDotEnv ? built[k] : undefined);
     return v && v.trim() ? v.trim() : undefined;
   };
   const supabaseUrl =
