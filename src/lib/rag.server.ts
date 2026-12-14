@@ -6,9 +6,20 @@ import { chunkHandbook, KNOWLEDGE_VERSION, type KnowledgeChunk } from "./knowled
 export const EMBED_MODEL = "gemini-embedding-001";
 export const DIMS = 768;
 /** Mirrors match_knowledge (migration 0005): top-20 candidates per retriever, fused with RRF k = 60. */
-export const RETRIEVAL = { candidatesPerRetriever: 20, rrfK: 60, maxResults: 8, keywordConfig: "english" } as const;
+export const RETRIEVAL = {
+  candidatesPerRetriever: 20,
+  rrfK: 60,
+  maxResults: 8,
+  keywordConfig: "english",
+} as const;
 
-export interface HandbookMatch { id: string; title: string; section: string; content: string; similarity: number }
+export interface HandbookMatch {
+  id: string;
+  title: string;
+  section: string;
+  content: string;
+  similarity: number;
+}
 
 export async function embed(key: string, texts: string[], task: "RETRIEVAL_DOCUMENT" | "RETRIEVAL_QUERY", titles?: string[]): Promise<number[][]> {
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${EMBED_MODEL}:batchEmbedContents`, {
@@ -56,13 +67,28 @@ export async function readIndexedVersions(): Promise<{ id: string; version: stri
 }
 
 /** Read-only hybrid retrieval: Gemini query embedding + match_knowledge (vector + keyword, RRF). Never re-indexes. */
-export async function matchHandbook(key: string, query: string, count = 4): Promise<HandbookMatch[]> {
+export async function matchHandbook(
+  key: string,
+  query: string,
+  count = 4,
+): Promise<HandbookMatch[]> {
   const q = query.trim().slice(0, 300);
   if (!q) return [];
   const [qv] = await embed(key, [q], "RETRIEVAL_QUERY");
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const rpc = (supabaseAdmin as unknown as { rpc: (f: string, a: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }> }).rpc;
-  const { data, error } = await rpc.call(supabaseAdmin, "match_knowledge", { query_embedding: vec(qv!), query_text: q, match_count: Math.max(1, Math.min(RETRIEVAL.maxResults, count)) });
+  const rpc = (
+    supabaseAdmin as unknown as {
+      rpc: (
+        f: string,
+        a: Record<string, unknown>,
+      ) => Promise<{ data: unknown; error: { message: string } | null }>;
+    }
+  ).rpc;
+  const { data, error } = await rpc.call(supabaseAdmin, "match_knowledge", {
+    query_embedding: vec(qv!),
+    query_text: q,
+    match_count: Math.max(1, Math.min(RETRIEVAL.maxResults, count)),
+  });
   if (error) throw new Error(error.message);
   return (data ?? []) as HandbookMatch[];
 }
@@ -71,7 +97,12 @@ export async function matchHandbook(key: string, query: string, count = 4): Prom
 export async function keywordMatchIds(query: string): Promise<string[]> {
   const q = query.trim().slice(0, 300);
   if (!q) return [];
-  const { data, error } = await (await adminDb()).from("knowledge_chunks").select("id").textSearch("fts", q, { type: "websearch", config: RETRIEVAL.keywordConfig });
+  const { data, error } = await (
+    await adminDb()
+  )
+    .from("knowledge_chunks")
+    .select("id")
+    .textSearch("fts", q, { type: "websearch", config: RETRIEVAL.keywordConfig });
   if (error) throw new Error(`keyword search: ${error.message}`);
   return ((data ?? []) as { id: string }[]).map((r) => r.id);
 }
@@ -80,7 +111,9 @@ export async function keywordMatchIds(query: string): Promise<string[]> {
 async function ensureIndexed(key: string): Promise<void> {
   const db = await adminDb();
   const chunks = chunkHandbook();
-  const stored = new Map<string, string>((await readIndexedVersions()).map((r) => [r.id, r.version]));
+  const stored = new Map<string, string>(
+    (await readIndexedVersions()).map((r) => [r.id, r.version]),
+  );
   const stale = chunks.filter((c) => stored.get(c.id) !== KNOWLEDGE_VERSION);
   const removed = [...stored.keys()].filter((id) => !chunks.some((c) => c.id === id));
   if (stale.length) {

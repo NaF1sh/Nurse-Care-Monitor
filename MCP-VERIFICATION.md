@@ -24,6 +24,30 @@ server reuses NurseCare's existing service code rather than re-implementing busi
 - TypeScript: the root project and the new `mcp/` project both report 0 errors (the baseline was
   also 0). The production build succeeds.
 
+## 0. Submission table
+
+All five servers are built with the official MCP TypeScript SDK (`@modelcontextprotocol/sdk` 1.32.2) and use the stdio transport. Every tool is read-only. Repository: `Nurse-Care-Monitor`, branch `feature/mcp-ecosystem`.
+
+| Server | Tools | Tool names | SDK | Transport | Purpose | Repository path |
+| ------ | ----: | ---------- | --- | --------- | ------- | --------------- |
+| `nursecare` (Monitoring) | 4 | `get_ward_status`, `list_nurses`, `recommend_nurse`, `get_band_history` | MCP TypeScript SDK 1.32.2 | stdio | Ward capacity, nurses on shift, fair assignment recommendations, band stress history (demo data) | `mcp/nursecare-server.ts` → `mcp/servers/monitoring.ts` |
+| `nursecare-knowledge` (Knowledge & RAG) | 4 | `search_handbook`, `retrieve_document_section`, `list_knowledge_sources`, `get_retrieval_details` | MCP TypeScript SDK 1.32.2 | stdio | Search and read the NurseCare handbook through the production hybrid RAG pipeline (Gemini embeddings, pgvector, full-text search, RRF) | `mcp/knowledge-server.ts` → `mcp/servers/knowledge.ts` |
+| `nursecare-ml-diagnostics` (ML Diagnostics) | 4 | `get_model_health`, `get_model_metadata`, `get_calibration_status`, `get_prediction_diagnostics` | MCP TypeScript SDK 1.32.2 | stdio | Model health, documented limitations, calibration and prediction behaviour. Calls only the model's `health` function | `mcp/ml-diagnostics-server.ts` → `mcp/servers/ml-diagnostics.ts` |
+| `nursecare-analytics` (Operational Analytics) | 4 | `get_workload_summary`, `get_strain_trends`, `get_intervention_history`, `get_notification_statistics` | MCP TypeScript SDK 1.32.2 | stdio | Workload, strain trends, interventions and notification statistics (demo data, or one hospital under RLS with your own login) | `mcp/analytics-server.ts` → `mcp/servers/analytics.ts` |
+| `nursecare-system` (System Diagnostics) | 4 | `get_service_health`, `get_scheduler_status`, `get_database_health`, `get_system_capabilities` | MCP TypeScript SDK 1.32.2 | stdio | Service, scheduler and database health, tenant-isolation probes, live catalogue of all servers and tools | `mcp/system-server.ts` → `mcp/servers/system.ts` |
+| **Total** | **20** | | | | | Shared code: `mcp/lib/`; tests: `src/test/mcp/`; config: `.mcp.json`, `mcp/inspector.config.json` |
+
+## 0.1 Live verification compared with isolated testing
+
+| | Live verification | Isolated testing |
+| - | ----------------- | ---------------- |
+| What runs | Each server as its own process over stdio, driven by a real MCP client (`npm run mcp:test`) | Real MCP client over the SDK in-memory transport (`npm run test:mcp`, 37 tests), plus each entry file launched over stdio (5 tests) |
+| Data | The **real** public demo database and the **real** public model Space | Embedded Postgres running the real migrations and RLS, with fictional fixtures; test doubles for the model's health reply and for Gemini embeddings |
+| Last run | 2026-12-14 17:02 UTC: 5 of 5 servers discovered, 4 tools each; **17 of 20 tools succeeded** | **42 of 42 tests pass**: all 20 tools succeed, including hospital scope and isolation |
+| Not covered | `search_handbook` and `get_retrieval_details` (no Gemini or service-role key here); `get_notification_statistics` (no hospital login). All three refused with documented error codes | Real Gemini vectors, the production database's hospital data, real-time model behaviour |
+
+A result counts as **live** only if it came from the real services in the left column. Results from the isolated environment show the code and security policies behave correctly, not that production holds that data.
+
 ## 1. Architecture
 
 ```
@@ -192,7 +216,7 @@ npx @modelcontextprotocol/inspector --config mcp/inspector.config.json --server 
 spawns each server as its own process, as Claude Code does, and calls every tool against the
 **public demo database and the public model Space**.
 
-Run at 2026-12-14T16:57:27Z:
+Run at 2026-12-14T16:57:27Z. A final re-run at 17:02:52Z gave the same outcome: 17 succeeded and the same 3 refused.
 
 | Server | Tool | Result | ms | First line of the answer |
 | ------ | ---- | ------ | -: | ------------------------ |
@@ -297,7 +321,7 @@ These tests use no network and no real service:
 | `npm run mcp:typecheck` (mcp/ + src) | n/a | **0 errors** |
 | `npm run build` (production) | — | **succeeds** |
 | ESLint on new files (`mcp/`, `src/test/mcp/`) | n/a | **0 problems** |
-| ESLint on the 3 edited `src/lib` files | 135 Prettier-only findings (existing debt) | 137 Prettier-only (+2 in `rag.server.ts`); no rule errors |
+| ESLint on the 3 edited `src/lib` files | 135 Prettier-only findings (existing debt) | 130 Prettier-only, all on lines that predate this branch; no rule errors |
 
 The task brief expected about 14 pre-existing type errors. HEAD already had 0, so there was
 nothing to compare against.
