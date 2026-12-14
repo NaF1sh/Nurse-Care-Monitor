@@ -274,18 +274,23 @@ export const checkModelHealth = createServerFn({ method: "POST" })
   .handler(async (): Promise<HealthResult> => {
     const r = await callGradio("health", []);
     if (!r.ok) return { ok: false, detail: r.detail };
-    const v = (r.value ?? {}) as GradioObj;
-    return {
-      ok: true,
-      model_loaded: v.model_loaded === true,
-      status: String(v.status ?? "unknown"),
-      detail: v.error ? String(v.error) : null,
-      sample_rate_hz: bounded(v.sample_rate_hz, 1000),
-      window_seconds: bounded(v.window_seconds, 86_400),
-      calibration_minutes: bounded(v.calibration_minutes, 1440),
-      expected_first_prediction_seconds: bounded(v.expected_first_prediction_seconds, 86_400),
-    };
+    return parseHealthReply(r.value);
   });
+
+/** Whitelisted fields of the Space's health reply; missing values stay null (no fallbacks). */
+export function parseHealthReply(value: unknown): HealthResult {
+  const v = (value && typeof value === "object" && !Array.isArray(value) ? value : {}) as GradioObj;
+  return {
+    ok: true,
+    model_loaded: v.model_loaded === true,
+    status: String(v.status ?? "unknown"),
+    detail: v.error ? safeDiagnosticText(String(v.error)) : null,
+    sample_rate_hz: bounded(v.sample_rate_hz, 1000),
+    window_seconds: bounded(v.window_seconds, 86_400),
+    calibration_minutes: bounded(v.calibration_minutes, 1440),
+    expected_first_prediction_seconds: bounded(v.expected_first_prediction_seconds, 86_400),
+  };
+}
 
 export const resetSubject = createServerFn({ method: "POST" })
   .middleware([optionalSupabaseAuth])

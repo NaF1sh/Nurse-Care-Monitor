@@ -1,0 +1,34 @@
+{
+  "mcpServers": {
+    "nursecare": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["--import", "tsx", "mcp/nursecare-server.ts"],
+      "env": {}
+    },
+    "nursecare-knowledge": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["--import", "tsx", "mcp/knowledge-server.ts"],
+      "env": {}
+    },
+    "nursecare-ml-diagnostics": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["--import", "tsx", "mcp/ml-diagnostics-server.ts"],
+      "env": {}
+    },
+    "nursecare-analytics": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["--import", "tsx", "mcp/analytics-server.ts"],
+      "env": {}
+    },
+    "nursecare-system": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["--import", "tsx", "mcp/system-server.ts"],
+      "env": {}
+    }
+  }
+}
