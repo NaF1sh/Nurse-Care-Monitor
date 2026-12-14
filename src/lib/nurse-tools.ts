@@ -8,8 +8,8 @@ import { demoShift } from "./capacity-demo";
 export interface RosterEntry { band_code: string; full_name: string; ward: string | null }
 export interface ToolConfig { supabaseUrl: string | undefined; supabaseKey: string | undefined; roster?: RosterEntry[] }
 
-type BandRow = { code: string; name: string; ward: string; phase: string; stress_level: "normal" | "moderate" | "high" | null; result_at: string | null };
-type HistoryRow = { code: string; at: string; phase: string; stress_level: string | null; high_stress_probability: number | null; model_state: string | null; avg_hr: number | null };
+export type BandRow = { code: string; name: string; ward: string; phase: string; stress_level: "normal" | "moderate" | "high" | null; result_at: string | null };
+export type HistoryRow = { code: string; at: string; phase: string; stress_level: string | null; high_stress_probability: number | null; model_state: string | null; avg_hr: number | null };
 
 async function rest<T>(cfg: ToolConfig, path: string): Promise<T | null> {
   if (!cfg.supabaseUrl || !cfg.supabaseKey) return null;
@@ -19,10 +19,10 @@ async function rest<T>(cfg: ToolConfig, path: string): Promise<T | null> {
   } catch { return null; }
 }
 
-const bandRows = async (cfg: ToolConfig) => (await rest<BandRow[]>(cfg, "demo_band_state?select=code,name,ward,phase,stress_level,result_at")) ?? [];
+export const bandRows = async (cfg: ToolConfig) => (await rest<BandRow[]>(cfg, "demo_band_state?select=code,name,ward,phase,stress_level,result_at")) ?? [];
 
 /** Demo shift with the live band nurses' AI stress applied (same rule as the website). */
-async function currentTeam(cfg: ToolConfig): Promise<{ team: NurseState[]; band: BandRow[]; live: boolean }> {
+export async function currentTeam(cfg: ToolConfig): Promise<{ team: NurseState[]; band: BandRow[]; live: boolean }> {
   const band = await bandRows(cfg);
   const byName = new Map(band.filter((b) => b.stress_level && b.result_at && Number.isFinite(Date.parse(b.result_at)) && Date.now() - Date.parse(b.result_at) >= 0 && Date.now() - Date.parse(b.result_at) < 5 * 60_000).map((b) => [b.name, b]));
   const order = { normal: 0, moderate: 1, high: 2 } as const;
@@ -36,8 +36,8 @@ async function currentTeam(cfg: ToolConfig): Promise<{ team: NurseState[]; band:
   return { team, band, live: byName.size > 0 };
 }
 
-const STATUS = { green: "Available", amber: "Limited", red: "At capacity", unknown: "No data" } as const;
-const STRAIN = { calm: "Stable", busy: "Elevated", strained: "High", critical: "Critical" } as const;
+export const STATUS = { green: "Available", amber: "Limited", red: "At capacity", unknown: "No data" } as const;
+export const STRAIN = { calm: "Stable", busy: "Elevated", strained: "High", critical: "Critical" } as const;
 export const NEEDS = {
   admission: { label: "New admission", heavy: true },
   help: { label: "Help with a patient", heavy: true },

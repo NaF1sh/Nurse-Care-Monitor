@@ -3,10 +3,14 @@
 // vector + keyword search. The handbook is re-embedded automatically when KNOWLEDGE_VERSION changes.
 import { chunkHandbook, KNOWLEDGE_VERSION, type KnowledgeChunk } from "./knowledge";
 
-const EMBED_MODEL = "gemini-embedding-001";
-const DIMS = 768;
+export const EMBED_MODEL = "gemini-embedding-001";
+export const DIMS = 768;
+/** Mirrors match_knowledge (migration 0005): top-20 candidates per retriever, fused with RRF k = 60. */
+export const RETRIEVAL = { candidatesPerRetriever: 20, rrfK: 60, maxResults: 8, keywordConfig: "english" } as const;
 
-async function embed(key: string, texts: string[], task: "RETRIEVAL_DOCUMENT" | "RETRIEVAL_QUERY", titles?: string[]): Promise<number[][]> {
+export interface HandbookMatch { id: string; title: string; section: string; content: string; similarity: number }
+
+export async function embed(key: string, texts: string[], task: "RETRIEVAL_DOCUMENT" | "RETRIEVAL_QUERY", titles?: string[]): Promise<number[][]> {
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${EMBED_MODEL}:batchEmbedContents`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": key },
@@ -38,14 +42,45 @@ const vec = (v: number[]) => `[${v.join(",")}]`;
 
 let ready: Promise<void> | null = null;
 
+type AdminDb = { from: (t: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
+async function adminDb(): Promise<AdminDb> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin as unknown as AdminDb;
+}
+
+/** Read-only: which chunk ids and handbook versions are stored in the index. */
+export async function readIndexedVersions(): Promise<{ id: string; version: string }[]> {
+  const { data, error } = await (await adminDb()).from("knowledge_chunks").select("id,version");
+  if (error) throw new Error(`knowledge table: ${error.message}`);
+  return (data ?? []) as { id: string; version: string }[];
+}
+
+/** Read-only hybrid retrieval: Gemini query embedding + match_knowledge (vector + keyword, RRF). Never re-indexes. */
+export async function matchHandbook(key: string, query: string, count = 4): Promise<HandbookMatch[]> {
+  const q = query.trim().slice(0, 300);
+  if (!q) return [];
+  const [qv] = await embed(key, [q], "RETRIEVAL_QUERY");
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const rpc = (supabaseAdmin as unknown as { rpc: (f: string, a: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }> }).rpc;
+  const { data, error } = await rpc.call(supabaseAdmin, "match_knowledge", { query_embedding: vec(qv!), query_text: q, match_count: Math.max(1, Math.min(RETRIEVAL.maxResults, count)) });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as HandbookMatch[];
+}
+
+/** Read-only: chunk ids the keyword (full-text, websearch syntax) retriever matches, as match_knowledge does. */
+export async function keywordMatchIds(query: string): Promise<string[]> {
+  const q = query.trim().slice(0, 300);
+  if (!q) return [];
+  const { data, error } = await (await adminDb()).from("knowledge_chunks").select("id").textSearch("fts", q, { type: "websearch", config: RETRIEVAL.keywordConfig });
+  if (error) throw new Error(`keyword search: ${error.message}`);
+  return ((data ?? []) as { id: string }[]).map((r) => r.id);
+}
+
 /** Make sure the stored chunks match the current handbook version; embed and upsert if not. */
 async function ensureIndexed(key: string): Promise<void> {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const db = supabaseAdmin as unknown as { from: (t: string) => any };
+  const db = await adminDb();
   const chunks = chunkHandbook();
-  const { data, error } = await db.from("knowledge_chunks").select("id,version");
-  if (error) throw new Error(`knowledge table: ${error.message}`);
-  const stored = new Map<string, string>((data as { id: string; version: string }[]).map((r) => [r.id, r.version]));
+  const stored = new Map<string, string>((await readIndexedVersions()).map((r) => [r.id, r.version]));
   const stale = chunks.filter((c) => stored.get(c.id) !== KNOWLEDGE_VERSION);
   const removed = [...stored.keys()].filter((id) => !chunks.some((c) => c.id === id));
   if (stale.length) {
@@ -71,12 +106,7 @@ export async function searchHandbook(key: string, query: string): Promise<string
   try {
     ready ??= ensureIndexed(key).catch((e) => { ready = null; throw e; });
     await ready;
-    const [qv] = await embed(key, [q], "RETRIEVAL_QUERY");
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const rpc = (supabaseAdmin as unknown as { rpc: (f: string, a: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }> }).rpc;
-    const { data, error } = await rpc.call(supabaseAdmin, "match_knowledge", { query_embedding: vec(qv!), query_text: q, match_count: 4 });
-    if (error) throw new Error(error.message);
-    const rows = (data ?? []) as { title: string; section: string; content: string; similarity: number }[];
+    const rows = await matchHandbook(key, q, 4);
     if (rows.length === 0) return "Nothing in the NurseCare handbook matches this question.";
     return [
       "Handbook passages (cite the source in brackets when you use one):",
