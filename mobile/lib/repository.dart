@@ -66,6 +66,35 @@ class Repository {
   Repository(this.db);
   final SupabaseClient db;
 
+  /// Read only the signed-in profile and the active membership's nurse mapping.
+  Future<Map<String, String?>> accountIdentity(
+    Membership m,
+    String nurseId,
+  ) async {
+    final user = db.auth.currentUser;
+    if (user == null) throw StateError('Not signed in');
+    final nurse = await db
+        .from('nurses')
+        .select('full_name, nurse_code, ward')
+        .eq('hospital_id', m.hospitalId)
+        .eq('membership_id', m.membershipId)
+        .eq('id', nurseId)
+        .maybeSingle();
+    final profile = await db
+        .from('profiles')
+        .select('full_name')
+        .eq('id', user.id)
+        .maybeSingle();
+    String? value(Object? raw) =>
+        raw is String && raw.trim().isNotEmpty ? raw.trim() : null;
+    return {
+      'name': value(nurse?['full_name']) ?? value(profile?['full_name']),
+      'code': value(nurse?['nurse_code']),
+      'ward': value(nurse?['ward']),
+      'email': value(user.email),
+    };
+  }
+
   Future<OrgContext> myContext() async =>
       OrgContext.parse(await db.rpc('my_context'));
 

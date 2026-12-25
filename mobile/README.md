@@ -39,3 +39,26 @@ refresh. Accept/Decline continues to use the existing authorized response RPC.
 Recovery buffers and the website's complete automatic/manual reports do not yet
 have a shared production backend, so this app does not fabricate those states.
 The website's fictional scheduler data is not shown as a real nurse's readings.
+
+## Account identity
+
+The overview shows the linked nurse's name, nurse code (labelled Nurse ID), ward,
+hospital and membership role. Account details expands to show the authenticated
+email. The signed-in profile supplies the name when the linked nurse's name is
+missing. Reads remain in `Repository`, under the user's RLS session, scoped to
+the active hospital, membership and nurse. Missing fields have explicit labels;
+failed identity reads can be retried without blocking requests or consent.
+
+Build the arm64 test update using the existing Android signing configuration:
+
+```powershell
+flutter build apk --release --target-platform android-arm64 --split-per-abi --build-name=1.0.2 --build-number=3 --dart-define-from-file=config/test.json
+```
+
+Before distributing, compare the APK certificate with the installed package.
+Install with `adb install -r build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`
+(do not uninstall: preserve session, consent and notification permissions).
+Confirm the signed-in identity, send a check-in from the test supervisor account,
+open the push and acknowledge it, then confirm the reply on the supervisor dashboard.
+Repeat with the app in the background. These device checks require a connected phone;
+passing unit tests and matching local APK certificates do not establish delivery.

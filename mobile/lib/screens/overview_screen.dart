@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../org_context.dart';
 import '../repository.dart';
+import 'account_card.dart';
 
 class OverviewScreen extends StatefulWidget {
   const OverviewScreen({
@@ -86,9 +87,6 @@ class _OverviewScreenState extends State<OverviewScreen>
 
   @override
   Widget build(BuildContext context) {
-    if (_history == null && _error == null) {
-      return const Center(child: CircularProgressIndicator());
-    }
     final history = _history ?? [];
     final latest = history.isEmpty ? null : history.first;
     final at = DateTime.tryParse(latest?['created_at']?.toString() ?? '');
@@ -110,6 +108,15 @@ class _OverviewScreenState extends State<OverviewScreen>
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(20),
         children: [
+          AccountCard(
+            key: ValueKey(
+              '${widget.membership.membershipId}-${widget.nurseId}',
+            ),
+            repo: widget.repo,
+            membership: widget.membership,
+            nurseId: widget.nurseId,
+          ),
+          const SizedBox(height: 24),
           Text(
             'My overview',
             style: Theme.of(context).textTheme.headlineMedium,
